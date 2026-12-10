@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { MaterialIcon, PwaBar } from './SharedUI';
+import { MaterialIcon, PwaBar, SupabaseStatusBadge } from './SharedUI';
 
 export default function AuthModule() {
   const {
     data,
     registerStudent,
     signInWithCredentials,
+    supabaseSyncStatus,
     isOnline,
     canInstall,
     promptInstall,
@@ -182,13 +183,16 @@ export default function AuthModule() {
                 <div className="rounded-2xl bg-surface-bright border border-outline-variant shadow-subtle p-6 sm:p-8 animate-surface-enter">
                   {!forgotOpen ? (
                     <form onSubmit={handleSignIn} className="space-y-4">
-                      <div>
-                        <h2 className="font-headline text-2xl font-bold text-on-surface">
-                          Sign In
-                        </h2>
-                        <p className="text-xs text-on-surface-variant mt-1">
-                          Enter your credentials to access your workspace.
-                        </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h2 className="font-headline text-2xl font-bold text-on-surface">
+                            Sign In
+                          </h2>
+                          <p className="text-xs text-on-surface-variant mt-1">
+                            Enter your credentials to access your workspace.
+                          </p>
+                        </div>
+                        <SupabaseStatusBadge status={supabaseSyncStatus} />
                       </div>
 
                       <div>

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { MaterialIcon, ModalWrapper } from './SharedUI';
+import { MaterialIcon, ModalWrapper, SupabaseStatusBadge } from './SharedUI';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -24,6 +24,7 @@ export default function AdminModule() {
     declineTalkUp,
     signOut,
     clearAllData,
+    supabaseSyncStatus,
   } = useApp();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -241,6 +242,10 @@ export default function AdminModule() {
               Program Director
             </p>
           </div>
+        </div>
+
+        <div className="flex justify-center">
+          <SupabaseStatusBadge status={supabaseSyncStatus} />
         </div>
 
         <button

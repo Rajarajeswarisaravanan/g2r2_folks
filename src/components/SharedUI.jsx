@@ -94,6 +94,48 @@ export function PwaBar({ isOnline, canInstall, onInstall }) {
   );
 }
 
+const SUPABASE_BADGE_CONFIG = {
+  synced: {
+    label: 'Supabase Synced',
+    classes: 'bg-success-container text-on-success-container border-teal-200',
+    dot: 'bg-success',
+  },
+  syncing: {
+    label: 'Syncing...',
+    classes: 'bg-accent-cyan-soft text-primary border-brand-sky/50',
+    dot: 'bg-primary animate-pulse',
+  },
+  error: {
+    label: 'Sync Error',
+    classes: 'bg-error-container text-on-error-container border-red-200',
+    dot: 'bg-error',
+  },
+  disabled: {
+    label: 'Local Only',
+    classes: 'bg-warning-container text-on-warning-container border-amber-300',
+    dot: 'bg-warning',
+  },
+};
+
+export function SupabaseStatusBadge({ status = 'disabled' }) {
+  const cfg = SUPABASE_BADGE_CONFIG[status] || SUPABASE_BADGE_CONFIG.disabled;
+  return (
+    <span
+      title={
+        status === 'disabled'
+          ? 'Supabase env vars not set — saving to browser localStorage only'
+          : status === 'error'
+          ? 'Failed to sync with Supabase — check schema.sql and API key'
+          : 'Workspace data synced with Supabase'
+      }
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${cfg.classes}`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
+      {cfg.label}
+    </span>
+  );
+}
+
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
