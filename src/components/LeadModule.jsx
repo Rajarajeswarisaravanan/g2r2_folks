@@ -5,6 +5,9 @@ import { GroupCalendar, MaterialIcon, ModalWrapper, PwaBar } from './SharedUI';
 export default function LeadModule() {
   const {
     data,
+    profile,
+    mustChangePassword,
+    changeLeadPassword,
     leadGroupId,
     leadGroup,
     leadPage,
@@ -31,6 +34,10 @@ export default function LeadModule() {
   } = useApp();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [newLeadPass, setNewLeadPass] = useState('');
+  const [confirmLeadPass, setConfirmLeadPass] = useState('');
+  const [leadPassError, setLeadPassError] = useState('');
+  const [leadPassBusy, setLeadPassBusy] = useState(false);
 
   // Jobs states
   const [jobSearch, setJobSearch] = useState('');
@@ -280,7 +287,7 @@ export default function LeadModule() {
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-on-surface truncate">
-              {leadGroup?.leadName || 'Team Lead'}
+              {profile?.full_name || leadGroup?.leadName || 'Team Lead'}
             </p>
             <p className="text-[11px] text-on-surface-variant truncate">
               Team Lead · {leadGroup?.name || 'Cohort'}
@@ -1886,6 +1893,90 @@ export default function LeadModule() {
             Delete
           </button>
         </div>
+      </ModalWrapper>
+
+      {/* FIRST-LOGIN PASSWORD CHANGE GATE */}
+      <ModalWrapper
+        open={mustChangePassword}
+        onClose={() => {}}
+        title="Set Your New Password"
+        subtitle="First login detected. Replace your temporary password to access your Team Lead dashboard."
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (leadPassBusy) return;
+            setLeadPassError('');
+            if (newLeadPass.length < 6) {
+              setLeadPassError('New password must be at least 6 characters.');
+              return;
+            }
+            if (newLeadPass !== confirmLeadPass) {
+              setLeadPassError('Passwords do not match.');
+              return;
+            }
+            setLeadPassBusy(true);
+            try {
+              const res = await changeLeadPassword(newLeadPass);
+              if (!res?.ok) {
+                setLeadPassError(res?.error || 'Could not update password.');
+                return;
+              }
+              setNewLeadPass('');
+              setConfirmLeadPass('');
+            } finally {
+              setLeadPassBusy(false);
+            }
+          }}
+          className="space-y-3"
+        >
+          <div>
+            <label className="block text-xs font-semibold mb-1">New Password</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={newLeadPass}
+              onChange={(e) => setNewLeadPass(e.target.value)}
+              placeholder="Minimum 6 characters"
+              className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Confirm New Password</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={confirmLeadPass}
+              onChange={(e) => setConfirmLeadPass(e.target.value)}
+              placeholder="Repeat new password"
+              className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
+            />
+          </div>
+          {leadPassError && (
+            <div className="rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-medium">
+              {leadPassError}
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 pt-2">
+            <button
+              type="button"
+              onClick={signOut}
+              className="text-xs font-semibold text-on-surface-variant hover:text-error"
+            >
+              Sign out
+            </button>
+            <button
+              type="submit"
+              disabled={leadPassBusy}
+              className="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold disabled:opacity-60"
+            >
+              {leadPassBusy ? 'Updating...' : 'Update Password'}
+            </button>
+          </div>
+        </form>
       </ModalWrapper>
 
       {/* Mobile Bottom Navigation */}

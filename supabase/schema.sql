@@ -1,6 +1,6 @@
 -- G2R2 Folks PWA - Supabase State & Realtime Schema
 -- Run this in your Supabase SQL Editor:
--- https://supabase.com/dashboard/project/bkbpeymltnprayrqpnfj/sql
+-- https://supabase.com/dashboard/project/abddbsfuxbdlgrqkwcai/sql
 
 create table if not exists public.app_state (
   id text primary key,

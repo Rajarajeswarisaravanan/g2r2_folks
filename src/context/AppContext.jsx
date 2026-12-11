@@ -337,6 +337,11 @@ export function AppProvider({ children }) {
   const [supabaseSyncStatus, setSupabaseSyncStatus] = useState(
     isSupabaseConfigured ? 'syncing' : 'disabled'
   );
+  const [authUser, setAuthUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [dbGroups, setDbGroups] = useState([]);
+  const [memberships, setMemberships] = useState([]);
+  const [allProfiles, setAllProfiles] = useState([]);
 
   const hasLoadedRemoteRef = useRef(false);
   const latestDataRef = useRef(data);
@@ -483,11 +488,71 @@ export function AppProvider({ children }) {
     [flushPendingRows]
   );
 
+  const hydrateRelationalData = useCallback(async (userOverride = undefined) => {
+    if (!isSupabaseConfigured || !supabase) return null;
+
+    const activeUser =
+      userOverride !== undefined
+        ? userOverride
+        : (await supabase.auth.getUser()).data?.user || null;
+
+    setAuthUser(activeUser);
+
+    const { data: groupsRows, error: groupsErr } = await supabase
+      .from('groups')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (!groupsErr && Array.isArray(groupsRows)) {
+      setDbGroups(groupsRows);
+    }
+
+    if (!activeUser) {
+      setProfile(null);
+      setMemberships([]);
+      setAllProfiles([]);
+      return { user: null, profile: null, groups: groupsRows || [], memberships: [], profiles: [] };
+    }
+
+    const { data: ownProfile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('user_id', activeUser.id)
+      .maybeSingle();
+
+    const { data: memberRows } = await supabase
+      .from('group_members')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    const { data: visibleProfiles } = await supabase
+      .from('profiles')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    setProfile(ownProfile || null);
+    setMemberships(Array.isArray(memberRows) ? memberRows : []);
+    setAllProfiles(Array.isArray(visibleProfiles) ? visibleProfiles : ownProfile ? [ownProfile] : []);
+
+    return {
+      user: activeUser,
+      profile: ownProfile || null,
+      groups: groupsRows || [],
+      memberships: memberRows || [],
+      profiles: visibleProfiles || [],
+    };
+  }, []);
+
   // Initial load + Realtime subscription + foreground refresh from Supabase
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return undefined;
 
     hydrateFromSupabase();
+    hydrateRelationalData();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      hydrateRelationalData(session?.user || null);
+    });
 
     const channel = supabase
       .channel('app_state_sync')
@@ -511,19 +576,37 @@ export function AppProvider({ children }) {
           setSupabaseSyncStatus('synced');
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'groups' },
+        () => hydrateRelationalData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'group_members' },
+        () => hydrateRelationalData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        () => hydrateRelationalData()
+      )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           hydrateFromSupabase({ silent: true });
+          hydrateRelationalData();
         }
       });
 
     const onVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
         hydrateFromSupabase({ silent: true });
+        hydrateRelationalData();
       }
     };
     const onOnlineRefresh = () => {
       hydrateFromSupabase({ silent: true });
+      hydrateRelationalData();
     };
 
     document.addEventListener('visibilitychange', onVisibilityOrFocus);
@@ -534,12 +617,13 @@ export function AppProvider({ children }) {
       if (flushTimerRef.current) {
         window.clearTimeout(flushTimerRef.current);
       }
+      authListener?.subscription?.unsubscribe();
       document.removeEventListener('visibilitychange', onVisibilityOrFocus);
       window.removeEventListener('focus', onVisibilityOrFocus);
       window.removeEventListener('online', onOnlineRefresh);
       supabase.removeChannel(channel);
     };
-  }, [hydrateFromSupabase]);
+  }, [hydrateFromSupabase, hydrateRelationalData]);
 
   useEffect(() => {
     try {
@@ -624,34 +708,220 @@ export function AppProvider({ children }) {
     setDeferredPrompt(null);
   };
 
-  const currentStudent = useMemo(
-    () => data.students.find((s) => s.id === currentStudentId) || null,
-    [data.students, currentStudentId]
-  );
+  const mergedData = useMemo(() => {
+    if (!isSupabaseConfigured) return data;
+
+    const profilesById = new Map(allProfiles.map((p) => [p.user_id, p]));
+    const existingTeamsById = new Map((data.teams || []).map((t) => [t.id, t]));
+    const teamsMap = new Map(existingTeamsById);
+
+    dbGroups.forEach((g) => {
+      const existing = existingTeamsById.get(g.group_id);
+      const leadProf = g.lead_user_id ? profilesById.get(g.lead_user_id) : null;
+      teamsMap.set(g.group_id, {
+        ...(existing || {}),
+        id: g.group_id,
+        name: g.group_name,
+        description: g.group_description || '',
+        leadUserId: g.lead_user_id || null,
+        leadName: leadProf?.full_name || existing?.leadName || 'Unassigned',
+        leadEmail: leadProf?.email || existing?.leadEmail || '',
+        icon: g.icon || existing?.icon || 'groups',
+        progress: g.progress ?? existing?.progress ?? 0,
+        archived: Boolean(g.archived),
+      });
+    });
+
+    const existingStudentsById = new Map((data.students || []).map((s) => [s.id, s]));
+    const studentsMap = new Map(existingStudentsById);
+
+    const activeGroupsByUser = new Map();
+    memberships.forEach((m) => {
+      if (m.status === 'active' && m.membership_role === 'member') {
+        const list = activeGroupsByUser.get(m.user_id) || [];
+        if (!list.includes(m.group_id)) list.push(m.group_id);
+        activeGroupsByUser.set(m.user_id, list);
+      }
+    });
+
+    allProfiles
+      .filter((p) => p.role === 'student')
+      .forEach((p) => {
+        const existing = existingStudentsById.get(p.user_id);
+        studentsMap.set(p.user_id, {
+          ...(existing || {}),
+          id: p.user_id,
+          name: p.full_name || existing?.name || p.email,
+          initials: p.initials || getInitials(p.full_name || p.email),
+          email: p.email,
+          college: p.college || existing?.college || 'Cohort 2026',
+          groupIds: activeGroupsByUser.get(p.user_id) || [],
+          lastActiveDaysAgo: existing?.lastActiveDaysAgo ?? 0,
+        });
+      });
+
+    return {
+      ...data,
+      teams: Array.from(teamsMap.values()),
+      students: Array.from(studentsMap.values()),
+    };
+  }, [data, dbGroups, allProfiles, memberships]);
+
+  const currentStudent = useMemo(() => {
+    if (profile && profile.role === 'student') {
+      const fromList = mergedData.students.find((s) => s.id === profile.user_id);
+      if (fromList) return fromList;
+      return {
+        id: profile.user_id,
+        name: profile.full_name || profile.email,
+        initials: profile.initials || getInitials(profile.full_name || profile.email),
+        email: profile.email,
+        college: profile.college || 'Cohort 2026',
+        groupIds: memberships
+          .filter((m) => m.user_id === profile.user_id && m.status === 'active')
+          .map((m) => m.group_id),
+        lastActiveDaysAgo: 0,
+      };
+    }
+    return mergedData.students.find((s) => s.id === currentStudentId) || null;
+  }, [mergedData.students, currentStudentId, profile, memberships]);
 
   const studentGroups = useMemo(() => {
+    if (isSupabaseConfigured && authUser && profile?.role === 'student') {
+      const activeIds = new Set(
+        memberships
+          .filter((m) => m.user_id === authUser.id && m.status === 'active')
+          .map((m) => m.group_id)
+      );
+      return mergedData.teams.filter((t) => !t.archived && activeIds.has(t.id));
+    }
     const ids = currentStudent?.groupIds || [];
-    return data.teams.filter((t) => !t.archived && ids.includes(t.id));
-  }, [data.teams, currentStudent]);
+    return mergedData.teams.filter((t) => !t.archived && ids.includes(t.id));
+  }, [mergedData.teams, currentStudent, authUser, profile, memberships]);
 
-  const activeGroup = useMemo(
-    () => data.teams.find((t) => t.id === activeGroupId && !t.archived) || null,
-    [data.teams, activeGroupId]
-  );
+  const pendingStudentGroups = useMemo(() => {
+    if (!authUser) return [];
+    const pendingIds = new Set(
+      memberships
+        .filter((m) => m.user_id === authUser.id && m.status === 'pending')
+        .map((m) => m.group_id)
+    );
+    return mergedData.teams.filter((t) => !t.archived && pendingIds.has(t.id));
+  }, [mergedData.teams, authUser, memberships]);
+
+  const rejectedStudentGroups = useMemo(() => {
+    if (!authUser) return [];
+    const rejectedIds = new Set(
+      memberships
+        .filter((m) => m.user_id === authUser.id && m.status === 'rejected')
+        .map((m) => m.group_id)
+    );
+    return mergedData.teams.filter((t) => !t.archived && rejectedIds.has(t.id));
+  }, [mergedData.teams, authUser, memberships]);
+
+  const activeGroup = useMemo(() => {
+    const found = mergedData.teams.find((t) => t.id === activeGroupId && !t.archived) || null;
+    if (!found) return null;
+    if (authRole === 'student' && isSupabaseConfigured && authUser) {
+      const hasActive = studentGroups.some((g) => g.id === found.id);
+      return hasActive ? found : null;
+    }
+    return found;
+  }, [mergedData.teams, activeGroupId, authRole, authUser, studentGroups]);
 
   const leadGroup = useMemo(
-    () => data.teams.find((t) => t.id === leadGroupId && !t.archived) || null,
-    [data.teams, leadGroupId]
+    () => mergedData.teams.find((t) => t.id === leadGroupId && !t.archived) || null,
+    [mergedData.teams, leadGroupId]
   );
 
   // Auth Actions
   const registerStudent = async ({ fullName, email, password, primaryTeamId, secondaryTeamId }) => {
-    if (isSupabaseConfigured) {
-      await hydrateFromSupabase({ silent: true });
-    }
-
-    const cleanSlug = fullName.toLowerCase().replace(/[^a-z0-9]+/g, '.') || 'student';
+    const cleanName = fullName.trim();
+    const cleanSlug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '.') || 'student';
     const studentEmail = String(email || '').trim().toLowerCase() || `${cleanSlug}@g2r2.edu`;
+
+    if (isSupabaseConfigured && supabase) {
+      const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+        email: studentEmail,
+        password: String(password || ''),
+        options: {
+          data: {
+            full_name: cleanName,
+            primary_team_id: primaryTeamId || '',
+            secondary_team_id:
+              secondaryTeamId && secondaryTeamId !== 'none' && secondaryTeamId !== primaryTeamId
+                ? secondaryTeamId
+                : '',
+          },
+        },
+      });
+
+      if (signUpErr) {
+        return { ok: false, error: signUpErr.message };
+      }
+
+      const createdUser = signUpData?.user;
+      if (!createdUser) {
+        return { ok: false, error: 'Could not create student account.' };
+      }
+
+      if (!signUpData.session) {
+        showToast('Account created! Please check your email to confirm before signing in.', 'info');
+        return { ok: true, requiresEmailConfirmation: true };
+      }
+
+      const rel = await hydrateRelationalData(createdUser);
+      await hydrateFromSupabase({ silent: true });
+
+      const activeIds = (rel?.memberships || [])
+        .filter((m) => m.user_id === createdUser.id && m.status === 'active')
+        .map((m) => m.group_id);
+
+      const newStudent = {
+        id: createdUser.id,
+        name: cleanName,
+        initials: getInitials(cleanName),
+        email: studentEmail,
+        college: 'Cohort 2026',
+        groupIds: activeIds,
+        lastActiveDaysAgo: 0,
+      };
+
+      const requestedTeams = [];
+      if (primaryTeamId) requestedTeams.push(primaryTeamId);
+      if (secondaryTeamId && secondaryTeamId !== 'none' && secondaryTeamId !== primaryTeamId) {
+        requestedTeams.push(secondaryTeamId);
+      }
+
+      await applyLocalChange(
+        (prev) => ({
+          ...prev,
+          students: [newStudent, ...prev.students.filter((s) => s.id !== createdUser.id)],
+          registrationLogs: [
+            {
+              id: makeId('reg'),
+              name: newStudent.name,
+              teams: requestedTeams,
+              createdAt: new Date().toISOString(),
+            },
+            ...prev.registrationLogs,
+          ],
+        }),
+        { immediate: true }
+      );
+
+      setCurrentStudentId(createdUser.id);
+      if (activeIds.length === 1) {
+        setActiveGroupId(activeIds[0]);
+        setStudentPage('tasks');
+      } else {
+        setActiveGroupId(null);
+        setStudentPage('overview');
+      }
+      setAuthRole('student');
+      showToast('Account created! Your team membership request is pending Admin approval.');
+      return { ok: true };
+    }
 
     const existing = latestDataRef.current.students.find(
       (s) => s.email?.trim().toLowerCase() === studentEmail
@@ -672,8 +942,8 @@ export function AppProvider({ children }) {
 
     const newStudent = {
       id,
-      name: fullName.trim(),
-      initials: getInitials(fullName),
+      name: cleanName,
+      initials: getInitials(cleanName),
       email: studentEmail,
       password: password || '',
       college: 'Member',
@@ -750,17 +1020,94 @@ export function AppProvider({ children }) {
       return { ok: false, error: 'Please enter your email and password.' };
     }
 
+    if (isSupabaseConfigured && supabase) {
+      let emailToUse = ident;
+      if (!ident.includes('@')) {
+        const { data: resolvedEmail } = await supabase.rpc('resolve_login_email', {
+          identifier: ident,
+        });
+        emailToUse = resolvedEmail || (ident === 'admin' ? 'admin@g2r2.edu' : ident);
+      }
+
+      const { data: authData, error: authErr } = await supabase.auth.signInWithPassword({
+        email: emailToUse,
+        password: pass,
+      });
+
+      if (authErr || !authData?.user) {
+        return {
+          ok: false,
+          error: authErr?.message || 'Invalid credentials. Check your email and password.',
+        };
+      }
+
+      const rel = await hydrateRelationalData(authData.user);
+      await hydrateFromSupabase({ silent: true });
+
+      const userProfile = rel?.profile;
+      const role = userProfile?.role || 'student';
+
+      if (role === 'admin') {
+        setAdminPage('teams');
+        setAuthRole('admin');
+        showToast(`Signed in as ${userProfile?.full_name || 'Admin'}.`);
+        return { ok: true, role: 'admin' };
+      }
+
+      if (role === 'lead') {
+        const activeLeadMembership = (rel?.memberships || []).find(
+          (m) =>
+            m.user_id === authData.user.id &&
+            m.membership_role === 'lead' &&
+            m.status === 'active'
+        );
+        const assignedGroup =
+          activeLeadMembership?.group_id ||
+          (rel?.groups || []).find((g) => g.lead_user_id === authData.user.id && !g.archived)
+            ?.group_id ||
+          null;
+
+        if (!assignedGroup) {
+          await supabase.auth.signOut();
+          return {
+            ok: false,
+            error: 'No active team is assigned to this Team Lead account yet.',
+          };
+        }
+
+        setLeadGroupId(assignedGroup);
+        setLeadPage('dashboard');
+        setAuthRole('lead');
+        showToast(
+          userProfile?.must_change_password
+            ? 'First login detected — please set a new password.'
+            : `Signed in as ${userProfile?.full_name || 'Team Lead'}.`
+        );
+        return { ok: true, role: 'lead' };
+      }
+
+      const activeGroupIds = (rel?.memberships || [])
+        .filter((m) => m.user_id === authData.user.id && m.status === 'active')
+        .map((m) => m.group_id);
+
+      setCurrentStudentId(authData.user.id);
+      if (activeGroupIds.length === 1) {
+        setActiveGroupId(activeGroupIds[0]);
+        setStudentPage('tasks');
+      } else {
+        setActiveGroupId(null);
+        setStudentPage('overview');
+      }
+      setAuthRole('student');
+      showToast(`Welcome back, ${userProfile?.full_name || authData.user.email}.`);
+      return { ok: true, role: 'student' };
+    }
+
     if (isSupabaseConfigured && !hasLoadedRemoteRef.current && hydratePromiseRef.current) {
       await hydratePromiseRef.current;
     }
 
-    let match = matchCredentials(latestDataRef.current, ident, pass);
-
-    // If not found yet and Supabase is configured, pull fresh state in case another device created it seconds ago
-    if (!match && isSupabaseConfigured) {
-      const fresh = await hydrateFromSupabase({ silent: true });
-      match = matchCredentials(fresh, ident, pass);
-    }
+    const match = matchCredentials(latestDataRef.current, ident, pass);
 
     if (match?.type === 'admin') {
       setAdminPage('teams');
@@ -794,8 +1141,44 @@ export function AppProvider({ children }) {
     return { ok: false, error: 'Invalid credentials. Check your email and password.' };
   };
 
-  const signOut = () => {
+  const changeLeadPassword = async (newPassword) => {
+    const clean = String(newPassword || '');
+    if (clean.length < 6) {
+      return { ok: false, error: 'New password must be at least 6 characters.' };
+    }
+    if (!isSupabaseConfigured || !supabase || !authUser) {
+      return { ok: false, error: 'Active Supabase session is required.' };
+    }
+
+    const { error: authErr } = await supabase.auth.updateUser({ password: clean });
+    if (authErr) {
+      return { ok: false, error: authErr.message };
+    }
+
+    const { error: profErr } = await supabase
+      .from('profiles')
+      .update({ must_change_password: false })
+      .eq('user_id', authUser.id);
+
+    if (profErr) {
+      return { ok: false, error: profErr.message };
+    }
+
+    setProfile((prev) => (prev ? { ...prev, must_change_password: false } : prev));
+    showToast('Password updated. Welcome to your Team Lead dashboard.');
+    return { ok: true };
+  };
+
+  const signOut = async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
+    setAuthUser(null);
+    setProfile(null);
+    setMemberships([]);
+    setAllProfiles([]);
     setAuthRole(null);
+    setCurrentStudentId(null);
     setActiveGroupId(null);
     setLeadGroupId(null);
     setStudentPage('overview');
@@ -1259,16 +1642,58 @@ export function AppProvider({ children }) {
   };
 
   // Admin Actions
-  const addTeam = async ({ name, leadName, temporaryPassword, description }) => {
+  const addTeam = async ({ name, leadName, leadEmail, temporaryPassword, description }) => {
     const id = makeId('team');
-    const leadEmail = toLeadEmail(leadName);
+    const resolvedLeadEmail = String(leadEmail || '').trim().toLowerCase() || toLeadEmail(leadName);
+    const tempPass = String(temporaryPassword || '');
+
+    if (isSupabaseConfigured && supabase) {
+      const { data: fnData, error: fnErr } = await supabase.functions.invoke('create-team-lead', {
+        body: {
+          email: resolvedLeadEmail,
+          fullName: leadName.trim(),
+          temporaryPassword: tempPass,
+          groupId: id,
+          groupName: name.trim(),
+          groupDescription: description.trim(),
+        },
+      });
+
+      if (fnErr || fnData?.error) {
+        const msg = fnData?.error || fnErr?.message || 'Failed to invoke create-team-lead function.';
+        showToast(msg, 'info');
+        return { ok: false, error: msg };
+      }
+
+      await hydrateRelationalData();
+
+      const item = {
+        id,
+        name: name.trim(),
+        leadUserId: fnData.leadUserId,
+        leadId: fnData.leadUserId,
+        leadName: leadName.trim(),
+        leadEmail: resolvedLeadEmail,
+        description: description.trim(),
+        icon: 'groups',
+        progress: 0,
+        archived: false,
+      };
+      await applyLocalChange(
+        (prev) => ({ ...prev, teams: [item, ...prev.teams.filter((t) => t.id !== id)] }),
+        { immediate: true }
+      );
+      showToast(`Team "${name}" created. Lead login: ${resolvedLeadEmail}`);
+      return { ok: true, groupId: id, leadEmail: resolvedLeadEmail };
+    }
+
     const item = {
       id,
       name,
       leadId: makeId('lead'),
       leadName,
-      leadEmail,
-      temporaryPassword: temporaryPassword || 'lead123',
+      leadEmail: resolvedLeadEmail,
+      temporaryPassword: tempPass || 'lead123',
       description,
       icon: 'groups',
       progress: 0,
@@ -1280,22 +1705,65 @@ export function AppProvider({ children }) {
     );
     if (!res.ok) {
       showToast(`Team saved locally only — database error: ${res.error}`, 'info');
-      return;
+      return { ok: false, error: res.error };
     }
-    showToast(`Team "${name}" created & synced. Lead login: ${leadEmail}`);
+    showToast(`Team "${name}" created & synced. Lead login: ${resolvedLeadEmail}`);
+    return { ok: true, groupId: id, leadEmail: resolvedLeadEmail };
   };
 
   const updateTeam = async (teamId, patch) => {
+    const existing = mergedData.teams.find((t) => t.id === teamId);
+    const nextLeadName = (patch.leadName ?? existing?.leadName ?? '').trim();
+    const nextLeadEmail =
+      String(patch.leadEmail || '').trim().toLowerCase() ||
+      (patch.leadName ? toLeadEmail(nextLeadName) : existing?.leadEmail || toLeadEmail(nextLeadName));
+    const nextName = (patch.name ?? existing?.name ?? '').trim();
+    const nextDesc = (patch.description ?? existing?.description ?? '').trim();
+
+    if (isSupabaseConfigured && supabase) {
+      const leadChanged =
+        Boolean(patch.temporaryPassword) ||
+        (patch.leadName && patch.leadName.trim() !== existing?.leadName) ||
+        (patch.leadEmail && nextLeadEmail !== existing?.leadEmail);
+
+      if (leadChanged && nextLeadEmail) {
+        const { data: fnData, error: fnErr } = await supabase.functions.invoke('create-team-lead', {
+          body: {
+            email: nextLeadEmail,
+            fullName: nextLeadName,
+            temporaryPassword: patch.temporaryPassword || '',
+            groupId: teamId,
+            groupName: nextName,
+            groupDescription: nextDesc,
+          },
+        });
+        if (fnErr || fnData?.error) {
+          const msg = fnData?.error || fnErr?.message || 'Failed to update Team Lead assignment.';
+          showToast(msg, 'info');
+          return { ok: false, error: msg };
+        }
+      } else {
+        const { error: grpErr } = await supabase
+          .from('groups')
+          .update({ group_name: nextName, group_description: nextDesc })
+          .eq('group_id', teamId);
+        if (grpErr) {
+          showToast(`Database error: ${grpErr.message}`, 'info');
+          return { ok: false, error: grpErr.message };
+        }
+      }
+      await hydrateRelationalData();
+    }
+
     const res = await applyLocalChange(
       (prev) => ({
         ...prev,
         teams: prev.teams.map((t) => {
           if (t.id !== teamId) return t;
-          const nextLeadName = patch.leadName ?? t.leadName;
           return {
             ...t,
             ...patch,
-            leadEmail: patch.leadName ? toLeadEmail(nextLeadName) : t.leadEmail,
+            leadEmail: nextLeadEmail,
             temporaryPassword: patch.temporaryPassword
               ? patch.temporaryPassword
               : t.temporaryPassword,
@@ -1306,12 +1774,24 @@ export function AppProvider({ children }) {
     );
     if (!res.ok) {
       showToast(`Updated locally only — database error: ${res.error}`, 'info');
-      return;
+      return { ok: false, error: res.error };
     }
     showToast('Team details updated & synced.');
+    return { ok: true };
   };
 
-  const archiveTeam = (teamId) => {
+  const archiveTeam = async (teamId) => {
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('groups')
+        .update({ archived: true })
+        .eq('group_id', teamId);
+      if (error) {
+        showToast(`Could not archive team: ${error.message}`, 'info');
+        return;
+      }
+      await hydrateRelationalData();
+    }
     applyLocalChange(
       (prev) => ({
         ...prev,
@@ -1322,10 +1802,103 @@ export function AppProvider({ children }) {
     showToast('Team archived.', 'info');
   };
 
+  const approveMembership = async (groupId, userId) => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const { error } = await supabase
+      .from('group_members')
+      .update({ status: 'active' })
+      .eq('group_id', groupId)
+      .eq('user_id', userId);
+    if (error) {
+      showToast(`Approval failed: ${error.message}`, 'info');
+      return;
+    }
+    await hydrateRelationalData();
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        students: prev.students.map((s) =>
+          s.id === userId && !s.groupIds.includes(groupId)
+            ? { ...s, groupIds: [...s.groupIds, groupId] }
+            : s
+        ),
+      }),
+      { immediate: true }
+    );
+    showToast('Student membership approved.');
+  };
+
+  const rejectMembership = async (groupId, userId) => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const { error } = await supabase
+      .from('group_members')
+      .update({ status: 'rejected' })
+      .eq('group_id', groupId)
+      .eq('user_id', userId);
+    if (error) {
+      showToast(`Rejection failed: ${error.message}`, 'info');
+      return;
+    }
+    await hydrateRelationalData();
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        students: prev.students.map((s) =>
+          s.id === userId
+            ? { ...s, groupIds: s.groupIds.filter((id) => id !== groupId) }
+            : s
+        ),
+      }),
+      { immediate: true }
+    );
+    showToast('Membership request rejected.', 'info');
+  };
+
   const addStudentToTeam = async (teamId, { name, email, password }) => {
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (isSupabaseConfigured && supabase) {
+      const { data: targetProf, error: lookupErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .ilike('email', cleanEmail)
+        .maybeSingle();
+
+      if (lookupErr) {
+        showToast(`Lookup failed: ${lookupErr.message}`, 'info');
+        return;
+      }
+
+      if (!targetProf) {
+        showToast(
+          `No registered account found for ${cleanEmail}. Ask the student to sign up first, then approve or add them here.`,
+          'info'
+        );
+        return;
+      }
+
+      const { error: memErr } = await supabase.from('group_members').upsert(
+        {
+          group_id: teamId,
+          user_id: targetProf.user_id,
+          membership_role: 'member',
+          status: 'active',
+        },
+        { onConflict: 'group_id,user_id' }
+      );
+
+      if (memErr) {
+        showToast(`Could not add student to team: ${memErr.message}`, 'info');
+        return;
+      }
+
+      await hydrateRelationalData();
+      showToast(`Added ${targetProf.full_name || cleanEmail} to team roster & synced.`);
+      return;
+    }
+
     const res = await applyLocalChange(
       (prev) => {
-        const cleanEmail = email.trim().toLowerCase();
         const existing = prev.students.find(
           (s) => s.email?.trim().toLowerCase() === cleanEmail
         );
@@ -1366,7 +1939,30 @@ export function AppProvider({ children }) {
     showToast(`Added ${name} to team roster & synced.`);
   };
 
-  const transferStudent = (studentId, fromTeamId, toTeamId) => {
+  const transferStudent = async (studentId, fromTeamId, toTeamId) => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase
+        .from('group_members')
+        .delete()
+        .eq('group_id', fromTeamId)
+        .eq('user_id', studentId);
+
+      const { error } = await supabase.from('group_members').upsert(
+        {
+          group_id: toTeamId,
+          user_id: studentId,
+          membership_role: 'member',
+          status: 'active',
+        },
+        { onConflict: 'group_id,user_id' }
+      );
+      if (error) {
+        showToast(`Transfer failed: ${error.message}`, 'info');
+        return;
+      }
+      await hydrateRelationalData();
+    }
+
     applyLocalChange(
       (prev) => ({
         ...prev,
@@ -1384,7 +1980,20 @@ export function AppProvider({ children }) {
     showToast('Student transferred to destination team.');
   };
 
-  const removeStudentFromTeam = (studentId, teamId) => {
+  const removeStudentFromTeam = async (studentId, teamId) => {
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('group_members')
+        .delete()
+        .eq('group_id', teamId)
+        .eq('user_id', studentId);
+      if (error) {
+        showToast(`Removal failed: ${error.message}`, 'info');
+        return;
+      }
+      await hydrateRelationalData();
+    }
+
     applyLocalChange(
       (prev) => ({
         ...prev,
@@ -1457,11 +2066,18 @@ export function AppProvider({ children }) {
   };
 
   const value = {
-    data,
+    data: mergedData,
+    authUser,
+    profile,
+    memberships,
+    allProfiles,
+    mustChangePassword: Boolean(profile?.must_change_password),
     authRole,
     setAuthRole,
     currentStudent,
     studentGroups,
+    pendingStudentGroups,
+    rejectedStudentGroups,
     activeGroupId,
     activeGroup,
     studentPage,
@@ -1491,6 +2107,7 @@ export function AppProvider({ children }) {
     promptInstall,
     registerStudent,
     signInWithCredentials,
+    changeLeadPassword,
     signOut,
     selectGroup,
     clearGroupToOverview,
@@ -1518,6 +2135,8 @@ export function AppProvider({ children }) {
     addTeam,
     updateTeam,
     archiveTeam,
+    approveMembership,
+    rejectMembership,
     addStudentToTeam,
     transferStudent,
     removeStudentFromTeam,

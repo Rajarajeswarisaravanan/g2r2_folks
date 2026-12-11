@@ -10,6 +10,9 @@ const MONTH_NAMES = [
 export default function AdminModule() {
   const {
     data,
+    profile,
+    memberships,
+    allProfiles,
     adminPage,
     setAdminPage,
     adminHubTab,
@@ -17,6 +20,8 @@ export default function AdminModule() {
     addTeam,
     updateTeam,
     archiveTeam,
+    approveMembership,
+    rejectMembership,
     addStudentToTeam,
     transferStudent,
     removeStudentFromTeam,
@@ -37,9 +42,12 @@ export default function AdminModule() {
   const [teamForm, setTeamForm] = useState({
     name: '',
     leadName: '',
+    leadEmail: '',
     temporaryPassword: '',
     description: '',
   });
+  const [teamBusy, setTeamBusy] = useState(false);
+  const [teamError, setTeamError] = useState('');
   const [showTempPass, setShowTempPass] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState(null);
   const [addStudentOpen, setAddStudentOpen] = useState(false);
@@ -135,9 +143,11 @@ export default function AdminModule() {
   const openAddTeam = () => {
     setEditingTeam(null);
     setShowTempPass(false);
+    setTeamError('');
     setTeamForm({
       name: '',
       leadName: '',
+      leadEmail: '',
       temporaryPassword: '',
       description: '',
     });
@@ -147,9 +157,11 @@ export default function AdminModule() {
   const openEditTeam = (team) => {
     setEditingTeam(team);
     setShowTempPass(false);
+    setTeamError('');
     setTeamForm({
       name: team.name,
       leadName: team.leadName,
+      leadEmail: team.leadEmail || '',
       temporaryPassword: team.temporaryPassword || '',
       description: team.description,
     });
@@ -232,14 +244,14 @@ export default function AdminModule() {
       <div className="p-3 border-t border-admin-outline-variant space-y-2.5">
         <div className="flex items-center gap-2.5 px-2 py-1.5">
           <div className="h-9 w-9 rounded-full bg-admin-inverse text-white text-xs font-bold flex items-center justify-center shrink-0">
-            PS
+            {profile?.initials || 'AD'}
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-admin-ink truncate">
-              Priya Sharma
+              {profile?.full_name || 'Admin'}
             </p>
             <p className="text-[11px] text-admin-ink-variant truncate">
-              Program Director
+              {profile?.email || 'Program Director'}
             </p>
           </div>
         </div>
@@ -534,6 +546,73 @@ export default function AdminModule() {
                           </div>
                         </div>
                       </div>
+
+                      {/* Pending Membership Requests */}
+                      {(() => {
+                        const pendingRequests = memberships.filter(
+                          (m) =>
+                            m.group_id === selectedTeam.id &&
+                            m.membership_role === 'member' &&
+                            m.status === 'pending'
+                        );
+                        if (pendingRequests.length === 0) return null;
+                        return (
+                          <div className="rounded-2xl bg-white border border-amber-300 p-5 shadow-admin-card space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <h2 className="font-admin-headline text-base font-bold text-admin-ink">
+                                  Pending Membership Requests ({pendingRequests.length})
+                                </h2>
+                                <p className="text-xs text-admin-ink-variant">
+                                  Only approved (active) memberships grant team access.
+                                </p>
+                              </div>
+                            </div>
+                            <div className="divide-y divide-admin-outline-variant">
+                              {pendingRequests.map((req) => {
+                                const prof = allProfiles.find(
+                                  (p) => p.user_id === req.user_id
+                                );
+                                return (
+                                  <div
+                                    key={req.id}
+                                    className="py-3 flex flex-wrap items-center justify-between gap-3"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="text-sm font-semibold text-admin-ink truncate">
+                                        {prof?.full_name || 'Student'}
+                                      </p>
+                                      <p className="text-xs text-admin-ink-variant font-admin-mono truncate">
+                                        {prof?.email || req.user_id}
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          rejectMembership(selectedTeam.id, req.user_id)
+                                        }
+                                        className="px-3 py-1.5 rounded-lg border border-error text-error text-xs font-semibold hover:bg-error-container/40"
+                                      >
+                                        Reject
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          approveMembership(selectedTeam.id, req.user_id)
+                                        }
+                                        className="px-3 py-1.5 rounded-lg bg-admin-primary text-white text-xs font-semibold hover:bg-admin-primary-container"
+                                      >
+                                        Approve
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       {/* Student Roster Grid */}
                       <div className="space-y-3">
@@ -997,11 +1076,23 @@ export default function AdminModule() {
         title={editingTeam ? 'Edit Team' : 'Add New Team'}
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            if (editingTeam) updateTeam(editingTeam.id, teamForm);
-            else addTeam(teamForm);
-            setTeamModalOpen(false);
+            if (teamBusy) return;
+            setTeamError('');
+            setTeamBusy(true);
+            try {
+              const res = editingTeam
+                ? await updateTeam(editingTeam.id, teamForm)
+                : await addTeam(teamForm);
+              if (res && !res.ok) {
+                setTeamError(res.error || 'Could not save team.');
+                return;
+              }
+              setTeamModalOpen(false);
+            } finally {
+              setTeamBusy(false);
+            }
           }}
           className="space-y-3"
         >
@@ -1028,18 +1119,30 @@ export default function AdminModule() {
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">
+              Team lead email
+            </label>
+            <input
+              type="email"
+              value={teamForm.leadEmail}
+              onChange={(e) => setTeamForm((p) => ({ ...p, leadEmail: e.target.value }))}
+              placeholder="lead@g2r2.edu (auto-generated if blank)"
+              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">
               Temporary password {editingTeam ? '(leave blank to keep current)' : '*'}
             </label>
             <div className="relative">
               <input
                 type={showTempPass ? 'text' : 'password'}
                 required={!editingTeam}
-                minLength={4}
+                minLength={6}
                 value={teamForm.temporaryPassword}
                 onChange={(e) =>
                   setTeamForm((p) => ({ ...p, temporaryPassword: e.target.value }))
                 }
-                placeholder="Assign temporary password for Team Lead"
+                placeholder="Min 6 characters for Team Lead"
                 className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 pr-10 text-sm"
               />
               <button
@@ -1054,15 +1157,17 @@ export default function AdminModule() {
                 />
               </button>
             </div>
-            {teamForm.leadName.trim() && (
+            {(teamForm.leadEmail.trim() || teamForm.leadName.trim()) && (
               <p className="text-[11px] text-admin-ink-variant mt-1 font-admin-mono">
                 Lead sign-in email:{' '}
-                {teamForm.leadName
-                  .trim()
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, '.')
-                  .replace(/^\.+|\.+$/g, '') || 'lead'}
-                @g2r2.edu
+                {teamForm.leadEmail.trim().toLowerCase() ||
+                  `${
+                    teamForm.leadName
+                      .trim()
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '.')
+                      .replace(/^\.+|\.+$/g, '') || 'lead'
+                  }@g2r2.edu`}
               </p>
             )}
           </div>
@@ -1078,6 +1183,11 @@ export default function AdminModule() {
               className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
             />
           </div>
+          {teamError && (
+            <div className="rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-medium">
+              {teamError}
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -1088,9 +1198,14 @@ export default function AdminModule() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold"
+              disabled={teamBusy}
+              className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold disabled:opacity-60"
             >
-              {editingTeam ? 'Save Changes' : 'Create Team'}
+              {teamBusy
+                ? 'Saving...'
+                : editingTeam
+                ? 'Save Changes'
+                : 'Create Team'}
             </button>
           </div>
         </form>

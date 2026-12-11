@@ -95,6 +95,8 @@ export default function StudentModule() {
     data,
     currentStudent,
     studentGroups,
+    pendingStudentGroups,
+    rejectedStudentGroups,
     activeGroupId,
     activeGroup,
     studentPage,
@@ -557,11 +559,14 @@ export default function StudentModule() {
                     <MaterialIcon name="group_add" className="text-[30px]" />
                   </div>
                   <h2 className="font-headline text-lg font-bold text-on-surface">
-                    You&apos;re not in any group yet
+                    {pendingStudentGroups.length > 0
+                      ? 'Membership approval pending'
+                      : "You're not in any group yet"}
                   </h2>
                   <p className="text-sm text-on-surface-variant mt-2">
-                    Ask your Team Lead or Admin for an invite link or group code to join a
-                    cohort.
+                    {pendingStudentGroups.length > 0
+                      ? 'Your team membership request is waiting for Admin approval. Team access unlocks once approved.'
+                      : 'Ask your Team Lead or Admin for an invite link or group code to join a cohort.'}
                   </p>
                 </div>
               ) : (
@@ -630,6 +635,38 @@ export default function StudentModule() {
                       </button>
                     );
                   })}
+                </div>
+              )}
+
+              {(pendingStudentGroups.length > 0 || rejectedStudentGroups.length > 0) && (
+                <div className="rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3">
+                  <h3 className="font-headline text-sm font-bold text-on-surface">
+                    Team Membership Status
+                  </h3>
+                  <div className="space-y-2">
+                    {pendingStudentGroups.map((g) => (
+                      <div
+                        key={`pending-${g.id}`}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3.5 py-2.5 border border-outline-variant"
+                      >
+                        <span className="text-xs font-semibold text-on-surface">{g.name}</span>
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-warning-container text-on-warning-container">
+                          Pending Approval
+                        </span>
+                      </div>
+                    ))}
+                    {rejectedStudentGroups.map((g) => (
+                      <div
+                        key={`rejected-${g.id}`}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3.5 py-2.5 border border-outline-variant"
+                      >
+                        <span className="text-xs font-semibold text-on-surface">{g.name}</span>
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-error-container text-on-error-container">
+                          Rejected
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
