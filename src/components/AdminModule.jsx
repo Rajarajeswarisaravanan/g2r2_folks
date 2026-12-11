@@ -1966,82 +1966,193 @@ export default function AdminModule() {
         title="Add Student to Team"
         subtitle={selectedTeam?.name}
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!selectedTeam) return;
-            addStudentToTeam(selectedTeam.id, studentForm);
-            setAddStudentOpen(false);
-          }}
-          className="space-y-3"
-        >
-          <div>
-            <label className="block text-xs font-semibold mb-1">Unique D.No *</label>
-            <input
-              type="text"
-              required
-              value={studentForm.dno}
-              onChange={(e) =>
-                setStudentForm((p) => ({ ...p, dno: e.target.value }))
-              }
-              placeholder="e.g., 24UCS105"
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Student full name *</label>
-            <input
-              type="text"
-              required
-              value={studentForm.name}
-              onChange={(e) =>
-                setStudentForm((p) => ({ ...p, name: e.target.value }))
-              }
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Student email (optional)</label>
-            <input
-              type="email"
-              value={studentForm.email}
-              onChange={(e) =>
-                setStudentForm((p) => ({ ...p, email: e.target.value }))
-              }
-              placeholder="Auto-generated from D.No if blank"
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">
-              Temporary password
-            </label>
-            <input
-              type="text"
-              value={studentForm.password}
-              onChange={(e) =>
-                setStudentForm((p) => ({ ...p, password: e.target.value }))
-              }
-              placeholder="Default: student123"
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setAddStudentOpen(false)}
-              className="px-4 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+        {(() => {
+          const dnoQuery = studentForm.dno.trim().toUpperCase();
+          const nameOrDnoLower = studentForm.dno.trim().toLowerCase();
+          const exactDnoMatch = dnoQuery
+            ? data.students.find(
+                (s) => String(s.dno || '').trim().toUpperCase() === dnoQuery
+              )
+            : null;
+          const dnoRecommendations = dnoQuery
+            ? data.students
+                .filter(
+                  (s) =>
+                    String(s.dno || '').toUpperCase().includes(dnoQuery) ||
+                    String(s.name || '').toLowerCase().includes(nameOrDnoLower)
+                )
+                .slice(0, 6)
+            : [];
+          const isAlreadyAutoFilled =
+            exactDnoMatch &&
+            studentForm.name === (exactDnoMatch.name || '') &&
+            studentForm.email === (exactDnoMatch.email || '');
+
+          return (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!selectedTeam) return;
+                addStudentToTeam(selectedTeam.id, studentForm);
+                setAddStudentOpen(false);
+              }}
+              className="space-y-3"
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold"
-            >
-              Add Student
-            </button>
-          </div>
-        </form>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Unique D.No *</label>
+                <input
+                  type="text"
+                  required
+                  value={studentForm.dno}
+                  onChange={(e) => {
+                    const nextDno = e.target.value;
+                    const cleanNext = nextDno.trim().toUpperCase();
+                    const matched = cleanNext
+                      ? data.students.find(
+                          (s) => String(s.dno || '').trim().toUpperCase() === cleanNext
+                        )
+                      : null;
+                    if (matched) {
+                      setStudentForm({
+                        dno: matched.dno || nextDno,
+                        name: matched.name || '',
+                        email: matched.email || '',
+                        password: '',
+                      });
+                    } else {
+                      setStudentForm((p) => ({ ...p, dno: nextDno }));
+                    }
+                  }}
+                  placeholder="Type D.No (e.g., 24UCS105) to search existing students"
+                  className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
+                />
+                {exactDnoMatch && (
+                  <div className="mt-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-800 flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <span className="material-symbols-outlined text-[15px] text-emerald-600">
+                        verified_user
+                      </span>
+                      Existing student matched: <strong>{exactDnoMatch.name}</strong> ({exactDnoMatch.dno})
+                    </span>
+                    {selectedTeam && (exactDnoMatch.groupIds || []).includes(selectedTeam.id) ? (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[10px]">
+                        Already in team
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
+                        Ready to enroll
+                      </span>
+                    )}
+                  </div>
+                )}
+                {!isAlreadyAutoFilled && dnoRecommendations.length > 0 && (
+                  <div className="mt-1.5 rounded-lg border border-admin-outline-variant bg-slate-50 p-1.5 space-y-1 max-h-44 overflow-y-auto">
+                    <p className="px-2 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-admin-ink-variant">
+                      Recommended Existing Students ({dnoRecommendations.length})
+                    </p>
+                    {dnoRecommendations.map((s) => {
+                      const inSelectedTeam =
+                        selectedTeam && (s.groupIds || []).includes(selectedTeam.id);
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() =>
+                            setStudentForm({
+                              dno: s.dno || '',
+                              name: s.name || '',
+                              email: s.email || '',
+                              password: '',
+                            })
+                          }
+                          className="w-full text-left rounded-md bg-white hover:bg-purple-50 border border-slate-200 hover:border-purple-300 px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-admin-ink truncate">
+                              <span className="font-mono text-admin-primary mr-1.5">
+                                {s.dno || 'NO-DNO'}
+                              </span>
+                              {s.name}
+                            </p>
+                            <p className="text-[11px] text-admin-ink-variant truncate">
+                              {s.email}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              inSelectedTeam
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-purple-100 text-purple-700'
+                            }`}
+                          >
+                            {inSelectedTeam ? 'In team' : 'Use'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Student full name *</label>
+                <input
+                  type="text"
+                  required
+                  value={studentForm.name}
+                  onChange={(e) =>
+                    setStudentForm((p) => ({ ...p, name: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Student email (optional)</label>
+                <input
+                  type="email"
+                  value={studentForm.email}
+                  onChange={(e) =>
+                    setStudentForm((p) => ({ ...p, email: e.target.value }))
+                  }
+                  placeholder="Auto-generated from D.No if blank"
+                  className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">
+                  Temporary password
+                </label>
+                <input
+                  type="text"
+                  value={studentForm.password}
+                  onChange={(e) =>
+                    setStudentForm((p) => ({ ...p, password: e.target.value }))
+                  }
+                  placeholder={
+                    exactDnoMatch
+                      ? 'Existing student — password optional'
+                      : 'Default: student123'
+                  }
+                  className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAddStudentOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold"
+                >
+                  {exactDnoMatch ? 'Enroll Student' : 'Add Student'}
+                </button>
+              </div>
+            </form>
+          );
+        })()}
       </ModalWrapper>
 
       {/* TRANSFER STUDENT MODAL */}

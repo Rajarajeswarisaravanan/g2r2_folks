@@ -1273,10 +1273,13 @@ export function AppProvider({ children }) {
     setRedirectNotice(withRedirectBanner);
   };
 
-  const markAllNotificationsRead = () => {
+  const markAllNotificationsRead = (targetIds = null) => {
+    const idSet = Array.isArray(targetIds) ? new Set(targetIds) : null;
     applyLocalChange((prev) => ({
       ...prev,
-      notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+      notifications: (prev.notifications || []).map((n) =>
+        !idSet || idSet.has(n.id) ? { ...n, read: true } : n
+      ),
     }));
   };
 
@@ -1287,6 +1290,8 @@ export function AppProvider({ children }) {
         const existing = prev.submissions.find(
           (s) => s.taskId === taskId && s.studentId === currentStudent.id
         );
+        const taskObj = prev.tasks.find((t) => t.id === taskId);
+        const groupObj = prev.groups.find((g) => g.id === activeGroupId);
         const nextVer = existing ? `v${parseInt(existing.version.replace('v', ''), 10) + 1}` : 'v1';
         const newSub = {
           id: existing ? existing.id : makeId('sub'),
@@ -1306,7 +1311,22 @@ export function AppProvider({ children }) {
         const nextSubs = existing
           ? prev.submissions.map((s) => (s.id === existing.id ? newSub : s))
           : [newSub, ...prev.submissions];
-        return { ...prev, submissions: nextSubs };
+        const notif = {
+          id: makeId('notif'),
+          scope: 'group',
+          groupId: activeGroupId,
+          teamName: groupObj?.name || activeGroup?.name || 'Team',
+          icon: 'assignment_turned_in',
+          title: 'Task Completed',
+          body: `${currentStudent.name} completed "${taskObj?.title || 'Project Task'}" (${nextVer}).`,
+          time: 'Just now',
+          read: false,
+        };
+        return {
+          ...prev,
+          submissions: nextSubs,
+          notifications: [notif, ...(prev.notifications || [])],
+        };
       },
       { immediate: true }
     );
@@ -1376,9 +1396,27 @@ export function AppProvider({ children }) {
       requestedAt: `${new Date().toISOString().slice(0, 10)} · Just now`,
       ratings: {},
     };
-    applyLocalChange((prev) => ({ ...prev, talks: [newTalk, ...prev.talks] }), {
-      immediate: true,
-    });
+    const notif = {
+      id: makeId('notif'),
+      scope: 'group',
+      groupId: activeGroup.id,
+      teamName: activeGroup.name,
+      icon: 'campaign',
+      title: 'New TalkUp Request',
+      body: `${currentStudent.name} requested "${topic}" for ${activeGroup.name}.`,
+      time: 'Just now',
+      read: false,
+    };
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        talks: [newTalk, ...prev.talks],
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      {
+        immediate: true,
+      }
+    );
     showToast('Talk request submitted to your Team Lead.');
   };
 
@@ -1558,9 +1596,27 @@ export function AppProvider({ children }) {
       createdBy: leadGroup?.leadName || 'Team Lead',
       createdAt: new Date().toISOString().slice(0, 10),
     };
-    applyLocalChange((prev) => ({ ...prev, tasks: [item, ...prev.tasks] }), {
-      immediate: true,
-    });
+    const notif = {
+      id: makeId('notif'),
+      scope: 'group',
+      groupId: leadGroupId,
+      teamName: leadGroup?.name || 'Team',
+      icon: 'assignment',
+      title: `New ${taskInput.type}: ${taskInput.title}`,
+      body: `${item.createdBy} posted "${taskInput.title}" (Due ${taskInput.dueDate}) for ${leadGroup?.name || 'your team'}.`,
+      time: 'Just now',
+      read: false,
+    };
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        tasks: [item, ...prev.tasks],
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      {
+        immediate: true,
+      }
+    );
     showToast(`${taskInput.type} published to team workspace.`);
   };
 
@@ -1599,18 +1655,55 @@ export function AppProvider({ children }) {
       rsvps: {},
       attendance: {},
     };
-    applyLocalChange((prev) => ({ ...prev, meetups: [item, ...prev.meetups] }), {
-      immediate: true,
-    });
+    const notif = {
+      id: makeId('notif'),
+      scope: 'group',
+      groupId: leadGroupId,
+      teamName: leadGroup?.name || 'Team',
+      icon: 'event',
+      title: `Meetup Scheduled: ${title}`,
+      body: `${title} on ${date} at ${time || '05:00 PM'} (${format}) for ${leadGroup?.name || 'your team'}.`,
+      time: 'Just now',
+      read: false,
+    };
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        meetups: [item, ...prev.meetups],
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      {
+        immediate: true,
+      }
+    );
     showToast('Meetup scheduled on calendar.');
   };
 
   const updateMeetup = (meetupId, patch) => {
     applyLocalChange(
-      (prev) => ({
-        ...prev,
-        meetups: prev.meetups.map((m) => (m.id === meetupId ? { ...m, ...patch } : m)),
-      }),
+      (prev) => {
+        const target = prev.meetups.find((m) => m.id === meetupId);
+        const targetGroupId = target?.groupId || leadGroupId;
+        const targetTeamName = target?.teamName || leadGroup?.name || 'Team';
+        const notif = targetGroupId
+          ? {
+              id: makeId('notif'),
+              scope: 'group',
+              groupId: targetGroupId,
+              teamName: targetTeamName,
+              icon: 'event_repeat',
+              title: `Meetup Updated: ${patch.title || target?.title || 'Meetup'}`,
+              body: `Updated details for "${patch.title || target?.title || 'Meetup'}" (${targetTeamName}).`,
+              time: 'Just now',
+              read: false,
+            }
+          : null;
+        return {
+          ...prev,
+          meetups: prev.meetups.map((m) => (m.id === meetupId ? { ...m, ...patch } : m)),
+          notifications: notif ? [notif, ...(prev.notifications || [])] : prev.notifications,
+        };
+      },
       { immediate: true }
     );
     showToast('Meetup updated.');
@@ -1618,10 +1711,29 @@ export function AppProvider({ children }) {
 
   const cancelMeetup = (meetupId) => {
     applyLocalChange(
-      (prev) => ({
-        ...prev,
-        meetups: prev.meetups.filter((m) => m.id !== meetupId),
-      }),
+      (prev) => {
+        const target = prev.meetups.find((m) => m.id === meetupId);
+        const targetGroupId = target?.groupId || leadGroupId;
+        const targetTeamName = target?.teamName || leadGroup?.name || 'Team';
+        const notif = targetGroupId
+          ? {
+              id: makeId('notif'),
+              scope: 'group',
+              groupId: targetGroupId,
+              teamName: targetTeamName,
+              icon: 'event_busy',
+              title: `Meetup Cancelled: ${target?.title || 'Meetup'}`,
+              body: `"${target?.title || 'Meetup'}" (${target?.date || ''}) was cancelled for ${targetTeamName}.`,
+              time: 'Just now',
+              read: false,
+            }
+          : null;
+        return {
+          ...prev,
+          meetups: prev.meetups.filter((m) => m.id !== meetupId),
+          notifications: notif ? [notif, ...(prev.notifications || [])] : prev.notifications,
+        };
+      },
       { immediate: true }
     );
     showToast('Meetup cancelled.', 'info');
@@ -1647,31 +1759,69 @@ export function AppProvider({ children }) {
       requestedAt: `${new Date().toISOString().slice(0, 10)} · Just now`,
       ratings: {},
     };
-    applyLocalChange((prev) => ({ ...prev, talks: [item, ...prev.talks] }), {
-      immediate: true,
-    });
+    const notif = {
+      id: makeId('notif'),
+      scope: 'group',
+      groupId: leadGroupId,
+      teamName: leadGroup?.name || 'Team',
+      icon: 'campaign',
+      title: 'TalkUp Proposed by Lead',
+      body: `${leadGroup?.leadName || 'Team Lead'} proposed "${topic}" (${proposedDate}) for ${leadGroup?.name || 'your team'}.`,
+      time: 'Just now',
+      read: false,
+    };
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        talks: [item, ...prev.talks],
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      {
+        immediate: true,
+      }
+    );
     showToast('Talk sent to Admin Hub for final confirmation.');
   };
 
   const reviewTalkRequest = (talkId, decision, proposedDate, leadNote) => {
     applyLocalChange(
-      (prev) => ({
-        ...prev,
-        talks: prev.talks.map((t) => {
-          if (t.id !== talkId) return t;
-          if (decision === 'approve') {
-            return {
-              ...t,
-              status: 'Lead approved',
-              proposedDate,
-              scheduledDate: proposedDate,
-              scheduledTime: t.scheduledTime || '06:00 PM',
-              leadNote,
-            };
-          }
-          return { ...t, status: 'Rejected', leadNote };
-        }),
-      }),
+      (prev) => {
+        const target = prev.talks.find((t) => t.id === talkId);
+        const notif = target
+          ? {
+              id: makeId('notif'),
+              scope: 'group',
+              groupId: target.groupId,
+              teamName: target.teamName || leadGroup?.name || 'Team',
+              icon: decision === 'approve' ? 'thumb_up' : 'thumb_down',
+              title: decision === 'approve' ? 'TalkUp Lead Approved' : 'TalkUp Request Declined',
+              body:
+                decision === 'approve'
+                  ? `Lead approved "${target.topic}" (proposed ${proposedDate}) for ${target.teamName || 'team'}.`
+                  : `Lead declined "${target.topic}"${leadNote ? `: ${leadNote}` : '.'}`,
+              time: 'Just now',
+              read: false,
+            }
+          : null;
+        return {
+          ...prev,
+          talks: prev.talks.map((t) => {
+            if (t.id !== talkId) return t;
+            if (decision === 'approve') {
+              return {
+                ...t,
+                status: 'Lead approved',
+                proposedDate,
+                scheduledDate: proposedDate,
+                scheduledTime: t.scheduledTime || '06:00 PM',
+                leadNote,
+              };
+            }
+            return { ...t, status: 'Rejected', leadNote };
+          }),
+          notifications: notif ? [notif, ...(prev.notifications || [])] : prev.notifications,
+        };
+      },
       { immediate: true }
     );
     showToast(
@@ -2177,20 +2327,39 @@ export function AppProvider({ children }) {
 
   const acceptTalkUp = (talkId) => {
     applyLocalChange(
-      (prev) => ({
-        ...prev,
-        talks: prev.talks.map((t) =>
-          t.id === talkId
-            ? {
-                ...t,
-                status: 'Scheduled',
-                scheduledDate: t.scheduledDate || t.proposedDate || '2026-12-13',
-                scheduledTime: t.scheduledTime || '06:00 PM',
-                meetingLink: t.meetingLink || 'https://meet.google.com/g2r2-talkup-live',
-              }
-            : t
-        ),
-      }),
+      (prev) => {
+        const target = prev.talks.find((t) => t.id === talkId);
+        const schedDate = target?.scheduledDate || target?.proposedDate || '2026-12-13';
+        const schedTime = target?.scheduledTime || '06:00 PM';
+        const notif = target
+          ? {
+              id: makeId('notif'),
+              scope: 'group',
+              groupId: target.groupId,
+              teamName: target.teamName || 'Team',
+              icon: 'campaign',
+              title: `TalkUp Confirmed: ${target.topic}`,
+              body: `Scheduled on ${schedDate} at ${schedTime} for ${target.teamName || 'your team'}.`,
+              time: 'Just now',
+              read: false,
+            }
+          : null;
+        return {
+          ...prev,
+          talks: prev.talks.map((t) =>
+            t.id === talkId
+              ? {
+                  ...t,
+                  status: 'Scheduled',
+                  scheduledDate: t.scheduledDate || t.proposedDate || '2026-12-13',
+                  scheduledTime: t.scheduledTime || '06:00 PM',
+                  meetingLink: t.meetingLink || 'https://meet.google.com/g2r2-talkup-live',
+                }
+              : t
+          ),
+          notifications: notif ? [notif, ...(prev.notifications || [])] : prev.notifications,
+        };
+      },
       { immediate: true }
     );
     showToast('TalkUp accepted and added to cohort calendar.');
@@ -2198,14 +2367,31 @@ export function AppProvider({ children }) {
 
   const declineTalkUp = (talkId, reason) => {
     applyLocalChange(
-      (prev) => ({
-        ...prev,
-        talks: prev.talks.map((t) =>
-          t.id === talkId
-            ? { ...t, status: 'Rejected', adminDeclineReason: reason }
-            : t
-        ),
-      }),
+      (prev) => {
+        const target = prev.talks.find((t) => t.id === talkId);
+        const notif = target
+          ? {
+              id: makeId('notif'),
+              scope: 'group',
+              groupId: target.groupId,
+              teamName: target.teamName || 'Team',
+              icon: 'cancel',
+              title: `TalkUp Declined: ${target.topic}`,
+              body: `Declined for ${target.teamName || 'team'}${reason ? `: ${reason}` : '.'}`,
+              time: 'Just now',
+              read: false,
+            }
+          : null;
+        return {
+          ...prev,
+          talks: prev.talks.map((t) =>
+            t.id === talkId
+              ? { ...t, status: 'Rejected', adminDeclineReason: reason }
+              : t
+          ),
+          notifications: notif ? [notif, ...(prev.notifications || [])] : prev.notifications,
+        };
+      },
       { immediate: true }
     );
     showToast('TalkUp declined with feedback sent to student.', 'info');
@@ -2461,6 +2647,8 @@ export function AppProvider({ children }) {
     };
     const notif = {
       id: makeId('notif'),
+      scope: 'global',
+      groupId: null,
       icon: 'menu_book',
       title: 'New Wiki Posted',
       body: `${post.authorName} posted "${post.title}" to the Global Wiki.`,
@@ -2499,6 +2687,8 @@ export function AppProvider({ children }) {
     };
     const notif = {
       id: makeId('notif'),
+      scope: 'global',
+      groupId: null,
       icon: 'edit_notifications',
       title: 'Wiki Edit Requested',
       body: `${req.requesterName} requested an edit to "${target.title}" (sent to ${target.authorName}).`,
@@ -2524,6 +2714,8 @@ export function AppProvider({ children }) {
 
     const notif = {
       id: makeId('notif'),
+      scope: 'global',
+      groupId: null,
       icon: decision === 'accepted' ? 'check_circle' : 'cancel',
       title: decision === 'accepted' ? 'Wiki Correction Accepted' : 'Wiki Edit Declined',
       body:

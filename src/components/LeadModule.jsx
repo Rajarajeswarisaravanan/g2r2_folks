@@ -91,7 +91,17 @@ export default function LeadModule() {
   const [talkReviewNotes, setTalkReviewNotes] = useState({});
 
   const leadTheme = getTeamTheme(leadGroup);
-  const unreadNotifCount = data.notifications.filter((n) => !n.read).length;
+  const visibleNotifications = useMemo(
+    () =>
+      (data.notifications || []).filter(
+        (n) =>
+          n.scope === 'global' ||
+          (!n.scope && !n.groupId) ||
+          (n.groupId && n.groupId === leadGroupId)
+      ),
+    [data.notifications, leadGroupId]
+  );
+  const unreadNotifCount = visibleNotifications.filter((n) => !n.read).length;
   const leadActor = {
     id: profile?.user_id || leadGroup?.leadId || 'lead',
     name: profile?.full_name || leadGroup?.leadName || 'Team Lead',
@@ -436,29 +446,45 @@ export default function LeadModule() {
                           </span>
                           <button
                             type="button"
-                            onClick={markAllNotificationsRead}
+                            onClick={() =>
+                              markAllNotificationsRead(visibleNotifications.map((n) => n.id))
+                            }
                             className="text-xs font-semibold text-primary hover:underline"
                           >
                             Mark all read
                           </button>
                         </div>
                         <div className="divide-y divide-outline-variant max-h-64 overflow-y-auto">
-                          {data.notifications.length === 0 ? (
+                          {visibleNotifications.length === 0 ? (
                             <p className="py-4 text-center text-xs text-on-surface-variant">
-                              No notifications yet.
+                              No notifications for your team or Global Wiki yet.
                             </p>
                           ) : (
-                            data.notifications.map((n) => (
-                              <div key={n.id} className={`py-2.5 flex gap-2.5 ${n.read ? 'opacity-65' : ''}`}>
-                                <span className="h-7 w-7 rounded-lg bg-accent-cyan-soft text-primary flex items-center justify-center shrink-0">
-                                  <MaterialIcon name={n.icon || 'notifications'} className="text-[16px]" />
-                                </span>
-                                <div>
-                                  <p className="text-xs font-semibold text-on-surface">{n.title}</p>
-                                  <p className="text-xs text-on-surface-variant mt-0.5">{n.body}</p>
+                            visibleNotifications.map((n) => {
+                              const isWikiGlobal = n.scope === 'global' || (!n.scope && !n.groupId);
+                              return (
+                                <div key={n.id} className={`py-2.5 flex gap-2.5 ${n.read ? 'opacity-65' : ''}`}>
+                                  <span className="h-7 w-7 rounded-lg bg-accent-cyan-soft text-primary flex items-center justify-center shrink-0">
+                                    <MaterialIcon name={n.icon || 'notifications'} className="text-[16px]" />
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <p className="text-xs font-semibold text-on-surface">{n.title}</p>
+                                      <span
+                                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                          isWikiGlobal
+                                            ? 'bg-purple-100 text-purple-800'
+                                            : 'bg-slate-100 text-slate-700'
+                                        }`}
+                                      >
+                                        {isWikiGlobal ? 'Global Wiki' : n.teamName || leadGroup?.name || 'Team'}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-on-surface-variant mt-0.5">{n.body}</p>
+                                  </div>
                                 </div>
-                              </div>
-                            ))
+                              );
+                            })
                           )}
                         </div>
                       </div>

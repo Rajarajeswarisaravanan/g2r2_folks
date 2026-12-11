@@ -588,9 +588,22 @@ export const INITIAL_WIKI_EDIT_REQUESTS = [];
 export const INITIAL_NOTIFICATIONS = [
   {
     id: 'notif-1',
+    scope: 'global',
+    groupId: null,
+    icon: 'menu_book',
+    title: 'Global Wiki Active',
+    body: 'Shared Knowledge Wiki posts and correction alerts appear for all teams.',
+    time: 'Today',
+    read: false,
+  },
+  {
+    id: 'notif-2',
+    scope: 'group',
+    groupId: 'team-fullstack',
+    teamName: 'Full Stack Development',
     icon: 'task_alt',
     title: '5 Active Cohort Teams',
-    body: 'Full Stack Development, Cloud Technology, AI/ML, Cyber Security, and Bank Exam tasks are live.',
+    body: 'Full Stack Development tasks and meetup updates stay scoped to your team.',
     time: 'Today',
     read: false,
   },
