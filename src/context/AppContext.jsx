@@ -16,7 +16,7 @@ import {
   INITIAL_WIKI_PROPOSALS,
 } from '../data/seedData';
 
-const STORAGE_KEY = 'g2r2_folks_pwa_state_v4';
+const STORAGE_KEY = 'g2r2_folks_pwa_state_v5';
 const LEGACY_APP_STATE_ID = 'default_cohort';
 
 const ARRAY_COLLECTIONS = [
@@ -511,9 +511,6 @@ export function AppProvider({ children }) {
       setProfile(null);
       setMemberships([]);
       setAllProfiles([]);
-      setAuthRole(null);
-      setCurrentStudentId(null);
-      setLeadGroupId(null);
       return { user: null, profile: null, groups: groupsRows || [], memberships: [], profiles: [] };
     }
 
@@ -553,7 +550,12 @@ export function AppProvider({ children }) {
     hydrateFromSupabase();
     hydrateRelationalData();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        setAuthRole(null);
+        setCurrentStudentId(null);
+        setLeadGroupId(null);
+      }
       hydrateRelationalData(session?.user || null);
     });
 
@@ -1037,73 +1039,80 @@ export function AppProvider({ children }) {
         password: pass,
       });
 
-      if (authErr || !authData?.user) {
+      if (!authErr && authData?.user) {
+        const rel = await hydrateRelationalData(authData.user);
+        await hydrateFromSupabase({ silent: true });
+
+        const userProfile = rel?.profile;
+        const role = userProfile?.role || 'student';
+
+        if (role === 'admin') {
+          setAdminPage('teams');
+          setAuthRole('admin');
+          showToast(`Signed in as ${userProfile?.full_name || 'Admin'}.`);
+          return { ok: true, role: 'admin' };
+        }
+
+        if (role === 'lead') {
+          const activeLeadMembership = (rel?.memberships || []).find(
+            (m) =>
+              m.user_id === authData.user.id &&
+              m.membership_role === 'lead' &&
+              m.status === 'active'
+          );
+          const assignedGroup =
+            activeLeadMembership?.group_id ||
+            (rel?.groups || []).find((g) => g.lead_user_id === authData.user.id && !g.archived)
+              ?.group_id ||
+            null;
+
+          if (!assignedGroup) {
+            await supabase.auth.signOut();
+            return {
+              ok: false,
+              error: 'No active team is assigned to this Team Lead account yet.',
+            };
+          }
+
+          setLeadGroupId(assignedGroup);
+          setLeadPage('dashboard');
+          setAuthRole('lead');
+          showToast(
+            userProfile?.must_change_password
+              ? 'First login detected — please set a new password.'
+              : `Signed in as ${userProfile?.full_name || 'Team Lead'}.`
+          );
+          return { ok: true, role: 'lead' };
+        }
+
+        const activeGroupIds = (rel?.memberships || [])
+          .filter((m) => m.user_id === authData.user.id && m.status === 'active')
+          .map((m) => m.group_id);
+
+        setCurrentStudentId(authData.user.id);
+        if (activeGroupIds.length === 1) {
+          setActiveGroupId(activeGroupIds[0]);
+          setStudentPage('tasks');
+        } else {
+          setActiveGroupId(null);
+          setStudentPage('overview');
+        }
+        setAuthRole('student');
+        showToast(`Welcome back, ${userProfile?.full_name || authData.user.email}.`);
+        return { ok: true, role: 'student' };
+      }
+
+      if (!hasLoadedRemoteRef.current && hydratePromiseRef.current) {
+        await hydratePromiseRef.current;
+      }
+
+      const demoMatch = matchCredentials(latestDataRef.current, ident, pass);
+      if (!demoMatch) {
         return {
           ok: false,
           error: authErr?.message || 'Invalid credentials. Check your email and password.',
         };
       }
-
-      const rel = await hydrateRelationalData(authData.user);
-      await hydrateFromSupabase({ silent: true });
-
-      const userProfile = rel?.profile;
-      const role = userProfile?.role || 'student';
-
-      if (role === 'admin') {
-        setAdminPage('teams');
-        setAuthRole('admin');
-        showToast(`Signed in as ${userProfile?.full_name || 'Admin'}.`);
-        return { ok: true, role: 'admin' };
-      }
-
-      if (role === 'lead') {
-        const activeLeadMembership = (rel?.memberships || []).find(
-          (m) =>
-            m.user_id === authData.user.id &&
-            m.membership_role === 'lead' &&
-            m.status === 'active'
-        );
-        const assignedGroup =
-          activeLeadMembership?.group_id ||
-          (rel?.groups || []).find((g) => g.lead_user_id === authData.user.id && !g.archived)
-            ?.group_id ||
-          null;
-
-        if (!assignedGroup) {
-          await supabase.auth.signOut();
-          return {
-            ok: false,
-            error: 'No active team is assigned to this Team Lead account yet.',
-          };
-        }
-
-        setLeadGroupId(assignedGroup);
-        setLeadPage('dashboard');
-        setAuthRole('lead');
-        showToast(
-          userProfile?.must_change_password
-            ? 'First login detected — please set a new password.'
-            : `Signed in as ${userProfile?.full_name || 'Team Lead'}.`
-        );
-        return { ok: true, role: 'lead' };
-      }
-
-      const activeGroupIds = (rel?.memberships || [])
-        .filter((m) => m.user_id === authData.user.id && m.status === 'active')
-        .map((m) => m.group_id);
-
-      setCurrentStudentId(authData.user.id);
-      if (activeGroupIds.length === 1) {
-        setActiveGroupId(activeGroupIds[0]);
-        setStudentPage('tasks');
-      } else {
-        setActiveGroupId(null);
-        setStudentPage('overview');
-      }
-      setAuthRole('student');
-      showToast(`Welcome back, ${userProfile?.full_name || authData.user.email}.`);
-      return { ok: true, role: 'student' };
     }
 
     if (isSupabaseConfigured && !hasLoadedRemoteRef.current && hydratePromiseRef.current) {
@@ -1650,7 +1659,7 @@ export function AppProvider({ children }) {
     const resolvedLeadEmail = String(leadEmail || '').trim().toLowerCase() || toLeadEmail(leadName);
     const tempPass = String(temporaryPassword || '');
 
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && authUser) {
       const { data: fnData, error: fnErr } = await supabase.functions.invoke('create-team-lead', {
         body: {
           email: resolvedLeadEmail,
@@ -1732,7 +1741,7 @@ export function AppProvider({ children }) {
     const nextName = (patch.name ?? existing?.name ?? '').trim();
     const nextDesc = (patch.description ?? existing?.description ?? '').trim();
 
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && authUser) {
       const leadChanged =
         Boolean(patch.temporaryPassword) ||
         (patch.leadName && patch.leadName.trim() !== existing?.leadName) ||
@@ -1802,7 +1811,7 @@ export function AppProvider({ children }) {
   };
 
   const archiveTeam = async (teamId) => {
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && authUser) {
       const { error } = await supabase
         .from('groups')
         .update({ archived: true })
@@ -1878,7 +1887,7 @@ export function AppProvider({ children }) {
   const addStudentToTeam = async (teamId, { name, email, password }) => {
     const cleanEmail = email.trim().toLowerCase();
 
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && authUser) {
       const { data: targetProf, error: lookupErr } = await supabase
         .from('profiles')
         .select('*')
@@ -1892,7 +1901,7 @@ export function AppProvider({ children }) {
 
       if (!targetProf) {
         showToast(
-          `No registered account found for ${cleanEmail}. Ask the student to sign up first, then approve or add them here.`,
+          `No registered account found for ${cleanEmail}. Create the user in Supabase Authentication or use a registered student email.`,
           'info'
         );
         return;
@@ -1961,7 +1970,7 @@ export function AppProvider({ children }) {
   };
 
   const transferStudent = async (studentId, fromTeamId, toTeamId) => {
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && authUser) {
       await supabase
         .from('group_members')
         .delete()
@@ -2002,7 +2011,7 @@ export function AppProvider({ children }) {
   };
 
   const removeStudentFromTeam = async (studentId, teamId) => {
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase && authUser) {
       const { error } = await supabase
         .from('group_members')
         .delete()
