@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { GroupCalendar, MaterialIcon, ModalWrapper, PwaBar } from './SharedUI';
+import { GroupCalendar, MaterialIcon, ModalWrapper } from './SharedUI';
 
 export default function LeadModule() {
   const {
@@ -19,7 +19,6 @@ export default function LeadModule() {
     addSkill,
     renameSkill,
     createTask,
-    reviewSubmission,
     scheduleMeetup,
     updateMeetup,
     cancelMeetup,
@@ -28,9 +27,6 @@ export default function LeadModule() {
     reviewWikiProposal,
     signOut,
     showToast,
-    isOnline,
-    canInstall,
-    promptInstall,
   } = useApp();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -71,7 +67,6 @@ export default function LeadModule() {
     linkedSkills: [],
     requireEvidence: true,
   });
-  const [subNotes, setSubNotes] = useState({});
 
   // Meetups & Talks states
   const [newMeetupOpen, setNewMeetupOpen] = useState(false);
@@ -130,9 +125,11 @@ export default function LeadModule() {
     [data.submissions, leadGroupId]
   );
 
-  const pendingSubmissionsCount = groupSubmissions.filter(
-    (s) => s.status === 'Submitted'
+  const completedSubmissionsCount = groupSubmissions.filter((s) =>
+    ['Completed', 'Approved', 'Submitted'].includes(s.status)
   ).length;
+  const totalTaskSlots = groupTasks.length * groupMembers.length;
+  const pendingTasksCount = Math.max(0, totalTaskSlots - completedSubmissionsCount);
 
   const groupTalks = useMemo(
     () => data.talks.filter((t) => t.groupId === leadGroupId),
@@ -325,11 +322,7 @@ export default function LeadModule() {
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header
-          className={`sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-outline-variant px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 ${
-            canInstall ? '' : 'lg:hidden'
-          }`}
-        >
+        <header className="lg:hidden sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-outline-variant px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -343,7 +336,6 @@ export default function LeadModule() {
               Lead Space
             </span>
           </div>
-          <PwaBar isOnline={isOnline} canInstall={canInstall} onInstall={promptInstall} />
         </header>
 
         <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
@@ -411,10 +403,10 @@ export default function LeadModule() {
                       className="text-left rounded-xl border border-outline-variant bg-surface p-4 hover:border-primary/40 transition"
                     >
                       <span className="font-mono text-2xl font-bold text-on-surface tabular-nums block">
-                        {pendingSubmissionsCount}
+                        {completedSubmissionsCount} / {totalTaskSlots}
                       </span>
                       <span className="text-xs font-semibold text-on-surface-variant">
-                        {pendingSubmissionsCount} Submissions
+                        Tasks Completed ({pendingTasksCount} Pending)
                       </span>
                     </button>
 
@@ -879,7 +871,10 @@ export default function LeadModule() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {groupTasks.map((task) => {
                       const subs = groupSubmissions.filter((s) => s.taskId === task.id);
-                      const pending = subs.filter((s) => s.status === 'Submitted').length;
+                      const completedCount = subs.filter((s) =>
+                        ['Completed', 'Approved', 'Submitted'].includes(s.status)
+                      ).length;
+                      const pendingCount = Math.max(0, groupMembers.length - completedCount);
                       return (
                         <button
                           key={task.id}
@@ -922,10 +917,10 @@ export default function LeadModule() {
 
                           <div className="pt-3 border-t border-outline-variant flex items-center justify-between text-xs">
                             <span className="text-on-surface-variant font-mono tabular-nums">
-                              {subs.length} submissions · {pending} pending
+                              {completedCount} completed · {pendingCount} pending
                             </span>
                             <span className="font-semibold text-primary">
-                              View member work →
+                              View progress →
                             </span>
                           </div>
                         </button>
@@ -965,112 +960,104 @@ export default function LeadModule() {
                     const subs = groupSubmissions.filter(
                       (s) => s.taskId === selectedTask.id
                     );
+                    const completedIds = new Set(subs.map((s) => s.studentId));
+                    const pendingMembers = groupMembers.filter(
+                      (m) => !completedIds.has(m.id)
+                    );
                     return (
-                      <div className="space-y-3">
-                        <h2 className="font-headline text-base font-bold text-on-surface tabular-nums">
-                          Member Work ({subs.length})
-                        </h2>
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h2 className="font-headline text-base font-bold text-on-surface tabular-nums">
+                            Member Status
+                          </h2>
+                          <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+                            <span className="px-2.5 py-1 rounded-full bg-success-container text-on-success-container">
+                              {subs.length} Completed
+                            </span>
+                            <span className="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container">
+                              {pendingMembers.length} Pending
+                            </span>
+                          </div>
+                        </div>
+
                         {subs.length === 0 ? (
                           <div className="rounded-xl bg-surface-bright border border-outline-variant p-6 text-sm text-on-surface-variant">
-                            No member submissions yet.
+                            No members have completed this task yet.
                           </div>
                         ) : (
-                          subs.map((sub) => {
-                            const noteVal = subNotes[sub.id] ?? sub.leadNote ?? '';
-                            const statusCls =
-                              sub.status === 'Approved'
-                                ? 'bg-success-container text-on-success-container'
-                                : sub.status === 'Needs changes'
-                                ? 'bg-error-container text-on-error-container'
-                                : 'bg-warning-container text-on-warning-container';
-                            return (
-                              <div
-                                key={sub.id}
-                                className="rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3 shadow-subtle"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2.5">
-                                    <span className="h-9 w-9 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
-                                      {sub.studentInitials}
-                                    </span>
-                                    <div>
-                                      <p className="text-sm font-bold text-on-surface">
-                                        {sub.studentName}{' '}
-                                        <span className="font-mono text-xs text-outline font-normal">
-                                          {sub.version}
-                                        </span>
-                                      </p>
-                                      <p className="text-xs text-outline font-mono tabular-nums">
-                                        Submitted {sub.submittedAt}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <span
-                                    className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusCls}`}
-                                  >
-                                    {sub.status}
+                          subs.map((sub) => (
+                            <div
+                              key={sub.id}
+                              className="rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3 shadow-subtle"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="h-9 w-9 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
+                                    {sub.studentInitials}
                                   </span>
+                                  <div>
+                                    <p className="text-sm font-bold text-on-surface">
+                                      {sub.studentName}{' '}
+                                      <span className="font-mono text-xs text-outline font-normal">
+                                        {sub.version}
+                                      </span>
+                                    </p>
+                                    <p className="text-xs text-outline font-mono tabular-nums">
+                                      Completed {sub.submittedAt}
+                                    </p>
+                                  </div>
                                 </div>
-
-                                {sub.notes && (
-                                  <p className="text-xs text-on-surface-variant">{sub.notes}</p>
-                                )}
-
-                                <div className="flex flex-wrap items-center gap-2">
-                                  {sub.link && (
-                                    <a
-                                      href={sub.link}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent-cyan-soft text-primary text-xs font-semibold hover:underline"
-                                    >
-                                      <MaterialIcon name="link" className="text-[15px]" />
-                                      {sub.link}
-                                    </a>
-                                  )}
-                                  {sub.images?.map((img, i) => (
-                                    <span
-                                      key={i}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container-low text-xs text-on-surface font-mono"
-                                    >
-                                      <MaterialIcon name="image" className="text-[14px]" />
-                                      {img.name} ({img.sizeKb} KB)
-                                    </span>
-                                  ))}
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant">
-                                  <input
-                                    type="text"
-                                    value={noteVal}
-                                    onChange={(e) =>
-                                      setSubNotes((p) => ({ ...p, [sub.id]: e.target.value }))
-                                    }
-                                    placeholder="Optional note..."
-                                    className="flex-1 min-w-[200px] rounded-lg border border-outline-variant bg-surface px-3 py-1.5 text-xs"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      reviewSubmission(sub.id, 'Needs changes', noteVal)
-                                    }
-                                    className="px-3 py-1.5 rounded-lg border border-error text-error text-xs font-semibold hover:bg-error-container/40"
-                                  >
-                                    Needs changes
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      reviewSubmission(sub.id, 'Approved', noteVal)
-                                    }
-                                    className="px-3 py-1.5 rounded-lg bg-success text-white text-xs font-semibold hover:opacity-90"
-                                  >
-                                    Approve
-                                  </button>
-                                </div>
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-container text-on-success-container">
+                                  Completed
+                                </span>
                               </div>
-                            );
-                          })
+
+                              {sub.notes && (
+                                <p className="text-xs text-on-surface-variant">{sub.notes}</p>
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {sub.link && (
+                                  <a
+                                    href={sub.link}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent-cyan-soft text-primary text-xs font-semibold hover:underline"
+                                  >
+                                    <MaterialIcon name="link" className="text-[15px]" />
+                                    {sub.link}
+                                  </a>
+                                )}
+                                {sub.images?.map((img, i) => (
+                                  <span
+                                    key={i}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container-low text-xs text-on-surface font-mono"
+                                  >
+                                    <MaterialIcon name="image" className="text-[14px]" />
+                                    {img.name} ({img.sizeKb} KB)
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          ))
+                        )}
+
+                        {pendingMembers.length > 0 && (
+                          <div className="rounded-2xl bg-surface-bright border border-outline-variant p-4 space-y-2">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                              Pending Members ({pendingMembers.length})
+                            </h3>
+                            <div className="flex flex-wrap gap-2">
+                              {pendingMembers.map((m) => (
+                                <span
+                                  key={m.id}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-warning-container/60 text-on-warning-container text-xs font-semibold"
+                                >
+                                  {m.name}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
                         )}
                       </div>
                     );
@@ -1719,16 +1706,10 @@ export default function LeadModule() {
                                       ))}
                                     </div>
                                   </div>
-                                  <span
-                                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                      sub.status === 'Approved'
-                                        ? 'bg-success-container text-on-success-container'
-                                        : sub.status === 'Needs changes'
-                                        ? 'bg-error-container text-on-error-container'
-                                        : 'bg-warning-container text-on-warning-container'
-                                    }`}
-                                  >
-                                    {sub.status}
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-container text-on-success-container">
+                                    {['Completed', 'Approved', 'Submitted'].includes(sub.status)
+                                      ? 'Completed'
+                                      : sub.status}
                                   </span>
                                 </div>
                               );

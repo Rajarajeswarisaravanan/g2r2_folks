@@ -1232,7 +1232,7 @@ export function AppProvider({ children }) {
           studentName: currentStudent.name,
           studentInitials: currentStudent.initials,
           version: nextVer,
-          status: 'Submitted',
+          status: 'Completed',
           link,
           images,
           notes,
@@ -1246,7 +1246,7 @@ export function AppProvider({ children }) {
       },
       { immediate: true }
     );
-    showToast('Evidence submitted for Team Lead review.');
+    showToast('Project submitted and marked as completed.');
   };
 
   const publishBuild = ({ title, link, techStack }) => {

@@ -167,7 +167,7 @@ export default function StudentModule() {
         const sub = data.submissions.find(
           (s) => s.taskId === task.id && s.studentId === currentStudent?.id
         );
-        const isCompleted = sub?.status === 'Approved';
+        const isCompleted = ['Completed', 'Approved', 'Submitted'].includes(sub?.status);
         return {
           ...task,
           submission: sub || null,
@@ -899,16 +899,6 @@ export default function StudentModule() {
                               >
                                 {task.studentStatus}
                               </span>
-                              {task.submission?.status === 'Submitted' && (
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface-container text-primary">
-                                  Evidence Submitted ({task.submission.version})
-                                </span>
-                              )}
-                              {task.submission?.status === 'Needs changes' && (
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-error-container text-on-error-container">
-                                  Needs changes
-                                </span>
-                              )}
                             </div>
                             <h3 className="font-headline text-sm font-bold text-on-surface">
                               {task.title}
@@ -1705,7 +1695,7 @@ export default function StudentModule() {
 
             {selectedTask.studentStatus === 'Completed' ? (
               <div className="rounded-xl bg-success-container text-on-success-container p-4 text-xs font-semibold space-y-1">
-                <p>Completed — Read-only. Approved tasks cannot be edited.</p>
+                <p>Completed — Your project submission has been recorded.</p>
                 {selectedTask.submission?.link && (
                   <p className="font-normal">
                     Submitted link: {selectedTask.submission.link}

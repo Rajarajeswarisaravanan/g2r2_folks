@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { DEMO_CREDENTIALS } from '../data/seedData';
-import { MaterialIcon, PwaBar } from './SharedUI';
+import { MaterialIcon } from './SharedUI';
 
 export default function AuthModule() {
   const {
     signInWithCredentials,
-    canInstall,
-    promptInstall,
   } = useApp();
 
   const [loginEmail, setLoginEmail] = useState('');
@@ -75,7 +73,6 @@ export default function AuthModule() {
                   </span>
                 </div>
               </div>
-              <PwaBar canInstall={canInstall} onInstall={promptInstall} />
             </div>
 
             <div className="border-t border-outline-variant pt-4">

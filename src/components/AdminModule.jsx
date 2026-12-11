@@ -1481,12 +1481,14 @@ export default function AdminModule() {
                             </div>
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                sub.status === 'Approved'
+                                ['Completed', 'Approved', 'Submitted'].includes(sub.status)
                                   ? 'bg-success-container text-on-success-container'
                                   : 'bg-warning-container text-on-warning-container'
                               }`}
                             >
-                              {sub.status}
+                              {['Completed', 'Approved', 'Submitted'].includes(sub.status)
+                                ? 'Completed'
+                                : sub.status}
                             </span>
                           </div>
                         );
