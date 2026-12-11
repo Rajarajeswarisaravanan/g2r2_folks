@@ -410,7 +410,7 @@ export default function StudentModule() {
   );
 
   return (
-    <div className="min-h-screen bg-surface flex">
+    <div className="min-h-[100dvh] bg-surface flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {navContent}
@@ -455,7 +455,7 @@ export default function StudentModule() {
           <PwaBar isOnline={isOnline} canInstall={canInstall} onInstall={promptInstall} />
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
           {/* SCREEN 2A: OVERVIEW (MY GROUPS) */}
           {studentPage === 'overview' && (
             <div className="space-y-6 animate-surface-enter">
@@ -1100,7 +1100,7 @@ export default function StudentModule() {
                 </div>
 
                 {/* 3 Tabs */}
-                <div className="inline-flex rounded-xl bg-surface-container-low p-1 border border-outline-variant">
+                <div className="inline-flex flex-wrap max-w-full rounded-xl bg-surface-container-low p-1 border border-outline-variant gap-1">
                   {[
                     { id: 'meetups', label: 'Meetups', icon: 'calendar_month' },
                     { id: 'talks', label: 'Talk Requests', icon: 'campaign' },
@@ -1813,6 +1813,82 @@ export default function StudentModule() {
           </div>
         </form>
       </ModalWrapper>
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-bright/95 backdrop-blur border-t border-outline-variant pb-safe"
+      >
+        <div
+          className={`grid ${
+            activeGroup ? 'grid-cols-4' : 'grid-cols-2'
+          } max-w-lg mx-auto`}
+        >
+          <button
+            type="button"
+            onClick={() => clearGroupToOverview(false)}
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+              studentPage === 'overview'
+                ? 'text-primary'
+                : 'text-on-surface-variant'
+            }`}
+          >
+            <MaterialIcon
+              name="dashboard"
+              filled={studentPage === 'overview'}
+              className="text-[20px]"
+            />
+            <span>Overview</span>
+          </button>
+
+          {activeGroup && (
+            <>
+              <button
+                type="button"
+                onClick={() => setStudentPage('tasks')}
+                className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+                  studentPage === 'tasks'
+                    ? 'text-primary'
+                    : 'text-on-surface-variant'
+                }`}
+              >
+                <MaterialIcon
+                  name="task_alt"
+                  filled={studentPage === 'tasks'}
+                  className="text-[20px]"
+                />
+                <span>My Tasks</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStudentPage('hub')}
+                className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+                  studentPage === 'hub'
+                    ? 'text-primary'
+                    : 'text-on-surface-variant'
+                }`}
+              >
+                <MaterialIcon
+                  name="forum"
+                  filled={studentPage === 'hub'}
+                  className="text-[20px]"
+                />
+                <span>Group Hub</span>
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold text-on-surface-variant"
+          >
+            <MaterialIcon name="menu" className="text-[20px]" />
+            <span>Menu</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

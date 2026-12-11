@@ -3,9 +3,19 @@
 @tailwind utilities;
 
 @layer base {
-  html {
+  html,
+  body {
     font-family: 'Instrument Sans', sans-serif;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
   }
 
   .tabular-nums {
@@ -16,6 +26,18 @@
   input::-ms-clear {
     display: none;
   }
+}
+
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .material-symbols-outlined {

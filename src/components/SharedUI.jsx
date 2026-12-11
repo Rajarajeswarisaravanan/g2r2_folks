@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 export function MaterialIcon({ name, className = '', filled = false }) {
   return (
@@ -12,33 +12,47 @@ export function MaterialIcon({ name, className = '', filled = false }) {
 }
 
 export function ModalWrapper({ open, onClose, title, subtitle, maxWidth = 'max-w-lg', children }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-primary/40 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-primary/40 backdrop-blur-[2px] p-0 sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className={`w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-bright border border-outline-variant shadow-xl animate-surface-enter`}
+        className={`w-full ${maxWidth} max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-surface-bright border border-outline-variant shadow-xl animate-surface-enter pb-safe`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-outline-variant bg-surface">
-          <div>
-            <h3 className="font-headline text-lg font-semibold text-on-surface">{title}</h3>
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-outline-variant bg-surface">
+          <div className="min-w-0">
+            <h3 className="font-headline text-base sm:text-lg font-semibold text-on-surface">{title}</h3>
             {subtitle && <p className="text-xs text-on-surface-variant mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 rounded-full bg-error-container text-on-error-container hover:opacity-90 inline-flex items-center justify-center shrink-0 transition"
+            className="h-9 w-9 sm:h-8 sm:w-8 rounded-full bg-error-container text-on-error-container hover:opacity-90 inline-flex items-center justify-center shrink-0 transition"
             aria-label="Close modal"
           >
             <MaterialIcon name="close" className="text-[18px]" />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-4 sm:p-5">{children}</div>
       </div>
     </div>
   );
@@ -51,15 +65,15 @@ export function ToastBanner({ toast }) {
       ? 'bg-primary text-on-primary border-primary-container'
       : 'bg-success text-white border-teal-800';
   return (
-    <div className="fixed bottom-4 right-4 z-[60] max-w-sm animate-surface-enter">
+    <div className="fixed bottom-20 lg:bottom-4 left-4 right-4 sm:left-auto z-[60] sm:max-w-sm animate-surface-enter pb-safe">
       <div
         className={`flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium ${toneClasses}`}
       >
         <MaterialIcon
           name={toast.tone === 'info' ? 'info' : 'check_circle'}
-          className="text-[19px]"
+          className="text-[19px] shrink-0"
         />
-        <span>{toast.message}</span>
+        <span className="min-w-0 break-words">{toast.message}</span>
       </div>
     </div>
   );
@@ -272,16 +286,17 @@ export function GroupCalendar({
 
       {viewMode === 'calendar' && (
         <div className="mt-4 space-y-4">
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-outline uppercase tracking-wide">
+          <div className="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-[11px] font-semibold text-outline uppercase tracking-wide">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
               <div key={d} className="py-1">
-                {d}
+                <span className="sm:hidden">{d.slice(0, 1)}</span>
+                <span className="hidden sm:inline">{d}</span>
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
             {Array.from({ length: firstDayOffset }).map((_, idx) => (
-              <div key={`empty-${idx}`} className="h-14 sm:h-16 rounded-lg bg-surface/50" />
+              <div key={`empty-${idx}`} className="h-12 sm:h-16 rounded-lg bg-surface/50" />
             ))}
             {Array.from({ length: daysInMonth }).map((_, idx) => {
               const day = idx + 1;
@@ -307,7 +322,7 @@ export function GroupCalendar({
                   key={iso}
                   type="button"
                   onClick={() => setSelectedDate(iso)}
-                  className={`h-14 sm:h-16 rounded-lg border p-1.5 text-left flex flex-col justify-between transition ${cellBg} ${
+                  className={`h-12 sm:h-16 rounded-lg border p-1 sm:p-1.5 text-left flex flex-col justify-between transition ${cellBg} ${
                     isSelected ? 'ring-2 ring-primary ring-offset-1' : ''
                   }`}
                 >

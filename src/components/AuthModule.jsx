@@ -121,7 +121,7 @@ export default function AuthModule() {
   };
 
   return (
-    <div className="min-h-screen bg-surface flex flex-col">
+    <div className="min-h-[100dvh] bg-surface flex flex-col">
       {/* Top 2-color orange/navy accent bar */}
       <div className="h-1.5 w-full flex">
         <div className="w-5/12 bg-brand-orange" />
@@ -130,8 +130,8 @@ export default function AuthModule() {
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12">
         {/* Left 5-col Navy Hero Panel */}
-        <aside className="lg:col-span-5 bg-primary-container text-white hero-stripes p-6 sm:p-10 flex flex-col justify-between relative overflow-hidden">
-          <div className="relative z-10 space-y-8">
+        <aside className="lg:col-span-5 bg-primary-container text-white hero-stripes p-5 sm:p-8 lg:p-10 flex flex-col justify-between relative overflow-hidden">
+          <div className="relative z-10 space-y-5 sm:space-y-8">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="h-10 w-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-brand-sky">
@@ -149,17 +149,17 @@ export default function AuthModule() {
               <PwaBar isOnline={isOnline} canInstall={canInstall} onInstall={promptInstall} />
             </div>
 
-            <div className="space-y-3 pt-2 lg:pt-8">
-              <h1 className="font-display text-3xl sm:text-4xl font-bold leading-tight tracking-tight">
+            <div className="space-y-2 sm:space-y-3 pt-1 lg:pt-8">
+              <h1 className="font-display text-2xl sm:text-4xl font-bold leading-tight tracking-tight">
                 Track real skills, not fixed syllabi.
               </h1>
-              <p className="text-sm sm:text-base text-slate-200/90 max-w-md leading-relaxed">
+              <p className="text-xs sm:text-base text-slate-200/90 max-w-md leading-relaxed">
                 Join up to two self-directed skill teams, ship practical evidence-backed
                 builds, and collaborate through peer meetups and talks.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 max-w-md">
+            <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-1 gap-3 max-w-md">
               <div className="rounded-xl bg-white/10 border border-white/15 p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2 text-brand-sky font-headline font-semibold text-sm">
                   <MaterialIcon name="groups" className="text-[18px]" />
@@ -181,7 +181,7 @@ export default function AuthModule() {
             </div>
           </div>
 
-          <div className="relative z-10 mt-8 pt-5 border-t border-white/15 flex items-center justify-between text-xs text-slate-300">
+          <div className="hidden sm:flex relative z-10 mt-8 pt-5 border-t border-white/15 items-center justify-between text-xs text-slate-300">
             <span className="inline-flex items-center gap-1.5">
               <MaterialIcon name="offline_pin" className="text-[16px] text-brand-sky" />
               Offline-friendly progress viewing enabled
@@ -191,7 +191,7 @@ export default function AuthModule() {
         </aside>
 
         {/* Right 7-col Form Panel */}
-        <main className="lg:col-span-7 flex items-center justify-center p-5 sm:p-10 bg-surface">
+        <main className="lg:col-span-7 flex items-start sm:items-center justify-center p-4 sm:p-8 lg:p-10 bg-surface pb-safe">
           <div className="w-full max-w-lg space-y-4">
             {mode === 'signin' ? (
               <>

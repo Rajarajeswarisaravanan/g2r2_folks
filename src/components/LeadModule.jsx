@@ -301,7 +301,7 @@ export default function LeadModule() {
   );
 
   return (
-    <div className="min-h-screen bg-surface flex">
+    <div className="min-h-[100dvh] bg-surface flex">
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {navContent}
       </aside>
@@ -339,7 +339,7 @@ export default function LeadModule() {
           <PwaBar isOnline={isOnline} canInstall={canInstall} onInstall={promptInstall} />
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
           {/* SCREEN 3A: LEAD DASHBOARD */}
           {leadPage === 'dashboard' && (
             <div className="space-y-6 animate-surface-enter">
@@ -1110,7 +1110,7 @@ export default function LeadModule() {
               </div>
 
               {/* 3 Segmented Tabs */}
-              <div className="inline-flex rounded-xl bg-surface-container-low p-1 border border-outline-variant">
+              <div className="inline-flex flex-wrap max-w-full rounded-xl bg-surface-container-low p-1 border border-outline-variant gap-1">
                 {[
                   { id: 'meetups', label: 'Meetups' },
                   { id: 'talks', label: `Talk Requests (${pendingTalksCount})` },
@@ -1763,7 +1763,7 @@ export default function LeadModule() {
               className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold mb-1">Company</label>
               <input
@@ -1785,7 +1785,7 @@ export default function LeadModule() {
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold mb-1">Type</label>
               <select
@@ -1887,6 +1887,52 @@ export default function LeadModule() {
           </button>
         </div>
       </ModalWrapper>
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-bright/95 backdrop-blur border-t border-outline-variant pb-safe"
+      >
+        <div className="grid grid-cols-5 max-w-xl mx-auto">
+          {[
+            { id: 'dashboard', label: 'Home', icon: 'dashboard' },
+            { id: 'tasks', label: 'Tasks', icon: 'assignment_turned_in' },
+            { id: 'meetups', label: 'Meetups', icon: 'event_note' },
+            { id: 'progress', label: 'Team', icon: 'monitoring' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setLeadPage(item.id);
+                setSelectedTaskId(null);
+              }}
+              className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+                leadPage === item.id ? 'text-primary' : 'text-on-surface-variant'
+              }`}
+            >
+              <MaterialIcon
+                name={item.icon}
+                filled={leadPage === item.id}
+                className="text-[20px]"
+              />
+              <span className="truncate max-w-full">{item.label}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold ${
+              leadPage === 'jobs' || leadPage === 'skills'
+                ? 'text-primary'
+                : 'text-on-surface-variant'
+            }`}
+          >
+            <MaterialIcon name="menu" className="text-[20px]" />
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

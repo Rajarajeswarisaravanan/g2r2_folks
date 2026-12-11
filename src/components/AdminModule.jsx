@@ -281,7 +281,7 @@ export default function AdminModule() {
   const firstDayOffset = new Date(calYear, calMonth, 1).getDay();
 
   return (
-    <div className="min-h-screen bg-admin-surface text-admin-ink flex">
+    <div className="min-h-[100dvh] bg-admin-surface text-admin-ink flex">
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {navContent}
       </aside>
@@ -314,7 +314,7 @@ export default function AdminModule() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
           {/* SCREEN B: STUDENTS & TEAMS */}
           {adminPage === 'teams' && (
             <div className="space-y-6 animate-surface-enter">
@@ -641,7 +641,7 @@ export default function AdminModule() {
               </div>
 
               {/* 3-Tab Segmented Control */}
-              <div className="inline-flex rounded-xl bg-admin-surface-low p-1 border border-admin-outline-variant">
+              <div className="inline-flex flex-wrap max-w-full rounded-xl bg-admin-surface-low p-1 border border-admin-outline-variant gap-1">
                 {[
                   { id: 'calendar', label: 'Calendar' },
                   { id: 'talkups', label: `TalkUps (${pendingTalkUps.length} pending)` },
@@ -709,17 +709,18 @@ export default function AdminModule() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-admin-outline uppercase mt-4 mb-1">
+                    <div className="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-[11px] font-semibold text-admin-outline uppercase mt-4 mb-1">
                       {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
                         <div key={d} className="py-1">
-                          {d}
+                          <span className="sm:hidden">{d.slice(0, 1)}</span>
+                          <span className="hidden sm:inline">{d}</span>
                         </div>
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-7 gap-1.5">
+                    <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                       {Array.from({ length: firstDayOffset }).map((_, idx) => (
-                        <div key={`e-${idx}`} className="h-20 rounded-lg bg-admin-surface/60" />
+                        <div key={`e-${idx}`} className="h-14 sm:h-20 rounded-lg bg-admin-surface/60" />
                       ))}
                       {Array.from({ length: daysInMonth }).map((_, idx) => {
                         const day = idx + 1;
@@ -733,7 +734,7 @@ export default function AdminModule() {
                             key={iso}
                             type="button"
                             onClick={() => setSelectedCalDate(iso)}
-                            className={`h-20 rounded-lg border p-1.5 text-left flex flex-col justify-between transition ${
+                            className={`h-14 sm:h-20 rounded-lg border p-1 sm:p-1.5 text-left flex flex-col justify-between transition ${
                               isSelected
                                 ? 'border-admin-primary ring-2 ring-admin-primary/25 bg-admin-surface-low'
                                 : 'border-admin-outline-variant bg-white hover:bg-admin-surface-low/60'
@@ -744,14 +745,24 @@ export default function AdminModule() {
                             </span>
                             <div className="space-y-0.5 w-full overflow-hidden">
                               {ev?.talks?.length > 0 && (
-                                <span className="block truncate px-1.5 py-0.5 rounded text-[9px] font-semibold bg-admin-primary/10 text-admin-primary">
-                                  {ev.talks.length} TalkUp{ev.talks.length > 1 ? 's' : ''}
+                                <>
+                                  <span className="sm:hidden inline-block px-1 py-0.5 rounded text-[9px] font-semibold bg-admin-primary/10 text-admin-primary leading-none">
+                                    {ev.talks.length}T
+                                  </span>
+                                  <span className="hidden sm:block truncate px-1.5 py-0.5 rounded text-[9px] font-semibold bg-admin-primary/10 text-admin-primary">
+                                    {ev.talks.length} TalkUp{ev.talks.length > 1 ? 's' : ''}
+                                  </span>
+                                </>
+                              )}
+                              {ev?.meetups?.length > 0 && (
+                                <span className="sm:hidden inline-block ml-0.5 px-1 py-0.5 rounded text-[9px] font-semibold bg-admin-secondary/10 text-admin-secondary leading-none">
+                                  {ev.meetups.length}M
                                 </span>
                               )}
                               {ev?.meetups?.slice(0, 1).map((m) => (
                                 <span
                                   key={m.id}
-                                  className="block truncate px-1.5 py-0.5 rounded text-[9px] font-semibold bg-admin-secondary/10 text-admin-secondary"
+                                  className="hidden sm:block truncate px-1.5 py-0.5 rounded text-[9px] font-semibold bg-admin-secondary/10 text-admin-secondary"
                                 >
                                   {m.title}
                                 </span>
@@ -866,7 +877,7 @@ export default function AdminModule() {
                         key={t.id}
                         className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card flex flex-wrap items-start justify-between gap-4"
                       >
-                        <div className="space-y-1.5 flex-1 min-w-[240px]">
+                        <div className="space-y-1.5 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px]">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-bold text-admin-ink">
                               {t.requesterName}
@@ -1425,6 +1436,61 @@ export default function AdminModule() {
           </div>
         </form>
       </ModalWrapper>
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-admin-outline-variant pb-safe"
+      >
+        <div className="grid grid-cols-3 max-w-md mx-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setAdminPage('teams');
+              setSelectedTeamId(null);
+            }}
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+              adminPage === 'teams' ? 'text-admin-primary' : 'text-admin-ink-variant'
+            }`}
+          >
+            <MaterialIcon
+              name="groups"
+              filled={adminPage === 'teams'}
+              className="text-[20px]"
+            />
+            <span>Teams</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAdminPage('hub')}
+            className={`relative flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+              adminPage === 'hub' ? 'text-admin-primary' : 'text-admin-ink-variant'
+            }`}
+          >
+            <MaterialIcon
+              name="hub"
+              filled={adminPage === 'hub'}
+              className="text-[20px]"
+            />
+            <span>Hub</span>
+            {pendingTalkUps.length > 0 && (
+              <span className="absolute top-1.5 right-1/4 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-admin-secondary text-white tabular-nums">
+                {pendingTalkUps.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold text-admin-ink-variant"
+          >
+            <MaterialIcon name="menu" className="text-[20px]" />
+            <span>Menu</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
