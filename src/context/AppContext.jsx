@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { pickRandomTeamTheme } from '../data/teamThemes';
 import {
   ADMIN_ACCOUNTS,
   ALL_TEAM_CATALOG,
@@ -13,10 +14,12 @@ import {
   INITIAL_TALKS,
   INITIAL_TASKS,
   INITIAL_WIKIS,
+  INITIAL_WIKI_EDIT_REQUESTS,
+  INITIAL_WIKI_POSTS,
   INITIAL_WIKI_PROPOSALS,
 } from '../data/seedData';
 
-const STORAGE_KEY = 'g2r2_folks_pwa_state_v5';
+const STORAGE_KEY = 'g2r2_folks_pwa_state_v6';
 const LEGACY_APP_STATE_ID = 'default_cohort';
 
 const ARRAY_COLLECTIONS = [
@@ -30,6 +33,8 @@ const ARRAY_COLLECTIONS = [
   { key: 'meetups', prefix: 'meetup' },
   { key: 'talks', prefix: 'talk' },
   { key: 'wikiProposals', prefix: 'wikiProposal' },
+  { key: 'wikiPosts', prefix: 'wikiPost' },
+  { key: 'wikiEditRequests', prefix: 'wikiEditRequest' },
   { key: 'notifications', prefix: 'notification' },
   { key: 'registrationLogs', prefix: 'registrationLog' },
 ];
@@ -54,6 +59,26 @@ function getInitials(name) {
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'GF';
 }
 
+function buildDefaultAdminConfig() {
+  const base = ADMIN_ACCOUNTS[0];
+  return {
+    id: base.id,
+    name: base.name,
+    username: base.username,
+    email: base.email,
+    password: base.password,
+  };
+}
+
+function generateUniqueTeamCode(existingTeams = []) {
+  const used = new Set(existingTeams.map((t) => String(t.teamCode || '').toUpperCase()));
+  for (let i = 0; i < 40; i += 1) {
+    const code = `TEAM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    if (!used.has(code)) return code;
+  }
+  return `TEAM-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+}
+
 function buildDefaultState() {
   return {
     teams: ALL_TEAM_CATALOG.map((t) => ({ ...t, archived: false })),
@@ -67,8 +92,11 @@ function buildDefaultState() {
     talks: INITIAL_TALKS,
     wikis: INITIAL_WIKIS,
     wikiProposals: INITIAL_WIKI_PROPOSALS,
+    wikiPosts: INITIAL_WIKI_POSTS,
+    wikiEditRequests: INITIAL_WIKI_EDIT_REQUESTS,
     notifications: INITIAL_NOTIFICATIONS,
     registrationLogs: [],
+    adminConfig: buildDefaultAdminConfig(),
   };
 }
 
@@ -83,6 +111,10 @@ function normalizeState(rawState) {
     rawState.wikis && typeof rawState.wikis === 'object' && !Array.isArray(rawState.wikis)
       ? rawState.wikis
       : base.wikis;
+  next.adminConfig =
+    rawState.adminConfig && typeof rawState.adminConfig === 'object'
+      ? { ...base.adminConfig, ...rawState.adminConfig }
+      : base.adminConfig;
   return next;
 }
 
@@ -110,9 +142,14 @@ function rowsToState(rows) {
     maps[key] = map;
   }
   const wikisMap = { ...(state.wikis || {}) };
+  let adminConfig = state.adminConfig || buildDefaultAdminConfig();
 
   for (const row of rows) {
     if (!row || row.id === LEGACY_APP_STATE_ID) continue;
+    if (row.id === 'adminConfig:default' && row.data?.item) {
+      adminConfig = { ...adminConfig, ...row.data.item };
+      continue;
+    }
     const parsed = parseRowKey(row.id);
     if (!parsed) continue;
     const { prefix, entityId } = parsed;
@@ -137,7 +174,7 @@ function rowsToState(rows) {
     }
   }
 
-  const rebuilt = { wikis: wikisMap };
+  const rebuilt = { wikis: wikisMap, adminConfig };
   for (const { key } of ARRAY_COLLECTIONS) {
     rebuilt[key] = Array.from(maps[key].values()).sort(
       (a, b) => getIdTimestamp(b.id) - getIdTimestamp(a.id)
@@ -202,11 +239,28 @@ function computeChangedRows(prevData, nextData) {
     }
   }
 
+  if (
+    next.adminConfig &&
+    JSON.stringify(prev.adminConfig || {}) !== JSON.stringify(next.adminConfig)
+  ) {
+    rows.push({
+      id: 'adminConfig:default',
+      data: { kind: 'adminConfig', item: next.adminConfig },
+      updated_at: nowIso,
+    });
+  }
+
   return rows;
 }
 
 function applyRowToState(prevState, row, eventType = 'UPSERT') {
   if (!row || !row.id) return prevState;
+  if (row.id === 'adminConfig:default' && row.data?.item) {
+    return {
+      ...prevState,
+      adminConfig: { ...(prevState.adminConfig || buildDefaultAdminConfig()), ...row.data.item },
+    };
+  }
   if (row.id === LEGACY_APP_STATE_ID) {
     if (row.data && Array.isArray(row.data.teams)) {
       return normalizeState(row.data);
@@ -994,7 +1048,13 @@ export function AppProvider({ children }) {
   };
 
   const matchCredentials = (stateSnapshot, ident, pass) => {
-    const adminMatch = ADMIN_ACCOUNTS.find(
+    const adminCandidates = [
+      ...(stateSnapshot.adminConfig ? [stateSnapshot.adminConfig] : []),
+      ...ADMIN_ACCOUNTS.filter(
+        (a) => !stateSnapshot.adminConfig || a.id !== stateSnapshot.adminConfig.id
+      ),
+    ];
+    const adminMatch = adminCandidates.find(
       (a) =>
         (a.username?.toLowerCase() === ident || a.email?.toLowerCase() === ident) &&
         a.password === pass
@@ -1005,13 +1065,17 @@ export function AppProvider({ children }) {
       (t) =>
         !t.archived &&
         (t.leadEmail?.toLowerCase() === ident ||
-          t.leadName?.trim().toLowerCase() === ident) &&
+          t.leadName?.trim().toLowerCase() === ident ||
+          (t.leadDno && t.leadDno.trim().toLowerCase() === ident)) &&
         t.temporaryPassword === pass
     );
     if (leadMatch) return { type: 'lead', team: leadMatch };
 
     const studentMatch = stateSnapshot.students.find(
-      (s) => s.email?.trim().toLowerCase() === ident && s.password === pass
+      (s) =>
+        (s.email?.trim().toLowerCase() === ident ||
+          (s.dno && s.dno.trim().toLowerCase() === ident)) &&
+        s.password === pass
     );
     if (studentMatch) return { type: 'student', student: studentMatch };
 
@@ -1654,10 +1718,40 @@ export function AppProvider({ children }) {
   };
 
   // Admin Actions
-  const addTeam = async ({ name, leadName, leadEmail, temporaryPassword, description }) => {
+  const findLeadConflict = (teamsList, { leadEmail, leadDno, leadName }, excludeTeamId = null) => {
+    const cleanEmail = String(leadEmail || '').trim().toLowerCase();
+    const cleanDno = String(leadDno || '').trim().toUpperCase();
+    const cleanName = String(leadName || '').trim().toLowerCase();
+    return teamsList.find((t) => {
+      if (t.archived || t.id === excludeTeamId) return false;
+      if (cleanDno && t.leadDno && t.leadDno.trim().toUpperCase() === cleanDno) return true;
+      if (cleanEmail && t.leadEmail && t.leadEmail.trim().toLowerCase() === cleanEmail) return true;
+      if (!cleanDno && cleanName && t.leadName && t.leadName.trim().toLowerCase() === cleanName) {
+        return true;
+      }
+      return false;
+    });
+  };
+
+  const addTeam = async ({ name, leadName, leadEmail, leadDno, temporaryPassword, description }) => {
     const id = makeId('team');
     const resolvedLeadEmail = String(leadEmail || '').trim().toLowerCase() || toLeadEmail(leadName);
+    const cleanLeadDno = String(leadDno || '').trim().toUpperCase();
     const tempPass = String(temporaryPassword || '');
+
+    const conflict = findLeadConflict(mergedData.teams, {
+      leadEmail: resolvedLeadEmail,
+      leadDno: cleanLeadDno,
+      leadName,
+    });
+    if (conflict) {
+      const msg = `${leadName} is already Team Lead for "${conflict.name}". One student/lead cannot lead 2 teams, though they can be a member in other teams.`;
+      showToast(msg, 'info');
+      return { ok: false, error: msg };
+    }
+
+    const teamCode = generateUniqueTeamCode(mergedData.teams);
+    const themeColor = pickRandomTeamTheme(mergedData.teams);
 
     if (isSupabaseConfigured && supabase && authUser) {
       const { data: fnData, error: fnErr } = await supabase.functions.invoke('create-team-lead', {
@@ -1690,9 +1784,12 @@ export function AppProvider({ children }) {
 
       const item = {
         id,
+        teamCode,
+        themeColor,
         name: name.trim(),
         leadUserId: fnData.leadUserId,
         leadId: fnData.leadUserId,
+        leadDno: cleanLeadDno,
         leadName: leadName.trim(),
         leadEmail: resolvedLeadEmail,
         description: description.trim(),
@@ -1704,18 +1801,21 @@ export function AppProvider({ children }) {
         (prev) => ({ ...prev, teams: [item, ...prev.teams.filter((t) => t.id !== id)] }),
         { immediate: true }
       );
-      showToast(`Team "${name}" created. Lead login: ${resolvedLeadEmail}`);
-      return { ok: true, groupId: id, leadEmail: resolvedLeadEmail };
+      showToast(`Team "${name}" (${teamCode}) created. Lead login: ${resolvedLeadEmail}`);
+      return { ok: true, groupId: id, teamCode, themeColor, leadEmail: resolvedLeadEmail };
     }
 
     const item = {
       id,
-      name,
+      teamCode,
+      themeColor,
+      name: name.trim(),
       leadId: makeId('lead'),
-      leadName,
+      leadDno: cleanLeadDno,
+      leadName: leadName.trim(),
       leadEmail: resolvedLeadEmail,
       temporaryPassword: tempPass || 'lead123',
-      description,
+      description: description.trim(),
       icon: 'groups',
       progress: 0,
       archived: false,
@@ -1728,18 +1828,30 @@ export function AppProvider({ children }) {
       showToast(`Team saved locally only — database error: ${res.error}`, 'info');
       return { ok: false, error: res.error };
     }
-    showToast(`Team "${name}" created & synced. Lead login: ${resolvedLeadEmail}`);
-    return { ok: true, groupId: id, leadEmail: resolvedLeadEmail };
+    showToast(`Team "${name}" (${teamCode}) created & synced. Lead login: ${resolvedLeadEmail}`);
+    return { ok: true, groupId: id, teamCode, themeColor, leadEmail: resolvedLeadEmail };
   };
 
   const updateTeam = async (teamId, patch) => {
     const existing = mergedData.teams.find((t) => t.id === teamId);
     const nextLeadName = (patch.leadName ?? existing?.leadName ?? '').trim();
+    const nextLeadDno = String(patch.leadDno ?? existing?.leadDno ?? '').trim().toUpperCase();
     const nextLeadEmail =
       String(patch.leadEmail || '').trim().toLowerCase() ||
       (patch.leadName ? toLeadEmail(nextLeadName) : existing?.leadEmail || toLeadEmail(nextLeadName));
     const nextName = (patch.name ?? existing?.name ?? '').trim();
     const nextDesc = (patch.description ?? existing?.description ?? '').trim();
+
+    const conflict = findLeadConflict(
+      mergedData.teams,
+      { leadEmail: nextLeadEmail, leadDno: nextLeadDno, leadName: nextLeadName },
+      teamId
+    );
+    if (conflict) {
+      const msg = `${nextLeadName} is already leading "${conflict.name}". One student/lead cannot lead 2 teams.`;
+      showToast(msg, 'info');
+      return { ok: false, error: msg };
+    }
 
     if (isSupabaseConfigured && supabase && authUser) {
       const leadChanged =
@@ -1793,6 +1905,9 @@ export function AppProvider({ children }) {
           return {
             ...t,
             ...patch,
+            teamCode: t.teamCode || generateUniqueTeamCode(prev.teams),
+            themeColor: t.themeColor || pickRandomTeamTheme(prev.teams),
+            leadDno: nextLeadDno,
             leadEmail: nextLeadEmail,
             temporaryPassword: patch.temporaryPassword
               ? patch.temporaryPassword
@@ -1884,8 +1999,11 @@ export function AppProvider({ children }) {
     showToast('Membership request rejected.', 'info');
   };
 
-  const addStudentToTeam = async (teamId, { name, email, password }) => {
-    const cleanEmail = email.trim().toLowerCase();
+  const addStudentToTeam = async (teamId, { dno, name, email, password }) => {
+    const cleanDno = String(dno || '').trim().toUpperCase();
+    const cleanEmail =
+      String(email || '').trim().toLowerCase() ||
+      (cleanDno ? `${cleanDno.toLowerCase().replace(/[^a-z0-9]+/g, '')}@g2r2.edu` : '');
 
     if (isSupabaseConfigured && supabase && authUser) {
       const { data: targetProf, error: lookupErr } = await supabase
@@ -1927,10 +2045,27 @@ export function AppProvider({ children }) {
       return;
     }
 
+    const dupDnoConflict = cleanDno
+      ? latestDataRef.current.students.find(
+          (s) =>
+            String(s.dno || '').trim().toUpperCase() === cleanDno &&
+            s.email?.trim().toLowerCase() !== cleanEmail
+        )
+      : null;
+    if (dupDnoConflict && email) {
+      showToast(
+        `D.No "${cleanDno}" already belongs to ${dupDnoConflict.name}. Each student must have a unique D.No.`,
+        'info'
+      );
+      return;
+    }
+
     const res = await applyLocalChange(
       (prev) => {
         const existing = prev.students.find(
-          (s) => s.email?.trim().toLowerCase() === cleanEmail
+          (s) =>
+            (cleanDno && String(s.dno || '').trim().toUpperCase() === cleanDno) ||
+            (cleanEmail && s.email?.trim().toLowerCase() === cleanEmail)
         );
         if (existing) {
           return {
@@ -1939,6 +2074,7 @@ export function AppProvider({ children }) {
               s.id === existing.id
                 ? {
                     ...s,
+                    dno: cleanDno || s.dno,
                     groupIds: s.groupIds.includes(teamId)
                       ? s.groupIds
                       : [...s.groupIds, teamId],
@@ -1950,6 +2086,7 @@ export function AppProvider({ children }) {
         }
         const newStu = {
           id: makeId('stu'),
+          dno: cleanDno || `DNO-${Date.now().toString().slice(-4)}`,
           name: name.trim(),
           initials: getInitials(name),
           email: cleanEmail,
@@ -2095,6 +2232,341 @@ export function AppProvider({ children }) {
     showToast('All workspace data cleared.', 'info');
   };
 
+  // User Management (Excel Bulk Import + Unique D.No Students)
+  const importStudentsFromExcel = async (rows = []) => {
+    let addedCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+
+    const res = await applyLocalChange(
+      (prev) => {
+        const byDno = new Map();
+        (prev.students || []).forEach((s) => {
+          const key = String(s.dno || '').trim().toUpperCase();
+          if (key) byDno.set(key, s);
+        });
+
+        const nextStudents = [...(prev.students || [])];
+        const seenInBatch = new Set();
+
+        rows.forEach((raw) => {
+          const dno = String(raw.dno || '').trim().toUpperCase();
+          const name = String(raw.name || '').trim();
+          const password = String(raw.password || '').trim();
+          if (!dno || !name || !password || seenInBatch.has(dno)) {
+            skippedCount += 1;
+            return;
+          }
+          seenInBatch.add(dno);
+
+          const derivedEmail =
+            String(raw.email || '').trim().toLowerCase() ||
+            `${dno.toLowerCase().replace(/[^a-z0-9]+/g, '')}@g2r2.edu`;
+
+          const existing = byDno.get(dno);
+          if (existing) {
+            const idx = nextStudents.findIndex((s) => s.id === existing.id);
+            if (idx !== -1) {
+              nextStudents[idx] = {
+                ...nextStudents[idx],
+                dno,
+                name,
+                initials: getInitials(name),
+                password,
+                email: nextStudents[idx].email || derivedEmail,
+              };
+              updatedCount += 1;
+            }
+          } else {
+            const created = {
+              id: makeId('stu'),
+              dno,
+              name,
+              initials: getInitials(name),
+              email: derivedEmail,
+              password,
+              college: 'Cohort 2026',
+              groupIds: [],
+              lastActiveDaysAgo: 0,
+            };
+            nextStudents.unshift(created);
+            byDno.set(dno, created);
+            addedCount += 1;
+          }
+        });
+
+        return { ...prev, students: nextStudents };
+      },
+      { immediate: true }
+    );
+
+    if (!res.ok) {
+      showToast(`Excel import saved locally only: ${res.error}`, 'info');
+      return { ok: false, error: res.error };
+    }
+
+    showToast(
+      `Imported ${addedCount} new, updated ${updatedCount}${
+        skippedCount ? `, skipped ${skippedCount}` : ''
+      }.`
+    );
+    return { ok: true, addedCount, updatedCount, skippedCount };
+  };
+
+  const addOrUpdateStudentUser = async ({ id = null, dno, name, email, password, groupIds = [] }) => {
+    const cleanDno = String(dno || '').trim().toUpperCase();
+    const cleanName = String(name || '').trim();
+    const cleanPass = String(password || '').trim();
+    if (!cleanDno || !cleanName || (!id && !cleanPass)) {
+      return { ok: false, error: 'D.No, Name, and Password are required.' };
+    }
+
+    const duplicateDno = latestDataRef.current.students.find(
+      (s) => s.id !== id && String(s.dno || '').trim().toUpperCase() === cleanDno
+    );
+    if (duplicateDno) {
+      return {
+        ok: false,
+        error: `D.No "${cleanDno}" is already assigned to ${duplicateDno.name}. Each student must have a unique D.No.`,
+      };
+    }
+
+    const cleanEmail =
+      String(email || '').trim().toLowerCase() ||
+      `${cleanDno.toLowerCase().replace(/[^a-z0-9]+/g, '')}@g2r2.edu`;
+
+    const res = await applyLocalChange(
+      (prev) => {
+        if (id) {
+          return {
+            ...prev,
+            students: prev.students.map((s) =>
+              s.id === id
+                ? {
+                    ...s,
+                    dno: cleanDno,
+                    name: cleanName,
+                    initials: getInitials(cleanName),
+                    email: cleanEmail,
+                    password: cleanPass || s.password,
+                    groupIds: Array.isArray(groupIds) ? groupIds : s.groupIds,
+                  }
+                : s
+            ),
+          };
+        }
+        const created = {
+          id: makeId('stu'),
+          dno: cleanDno,
+          name: cleanName,
+          initials: getInitials(cleanName),
+          email: cleanEmail,
+          password: cleanPass,
+          college: 'Cohort 2026',
+          groupIds: Array.isArray(groupIds) ? groupIds : [],
+          lastActiveDaysAgo: 0,
+        };
+        return { ...prev, students: [created, ...prev.students] };
+      },
+      { immediate: true }
+    );
+
+    if (!res.ok) {
+      return { ok: false, error: res.error };
+    }
+    showToast(id ? `Updated ${cleanName} (${cleanDno}).` : `Added ${cleanName} (${cleanDno}).`);
+    return { ok: true };
+  };
+
+  const deleteStudentUser = async (studentId) => {
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        students: prev.students.filter((s) => s.id !== studentId),
+      }),
+      { immediate: true }
+    );
+    showToast('Student removed from directory.', 'info');
+  };
+
+  // Admin Profile & Password Update
+  const updateAdminProfile = async ({ name, email, currentPassword, newPassword }) => {
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanName || !cleanEmail) {
+      return { ok: false, error: 'Name and Email are required.' };
+    }
+
+    const currentCfg = latestDataRef.current.adminConfig || buildDefaultAdminConfig();
+    if (newPassword) {
+      if (newPassword.length < 6) {
+        return { ok: false, error: 'New password must be at least 6 characters.' };
+      }
+      if (!authUser && currentPassword !== currentCfg.password) {
+        return { ok: false, error: 'Current password is incorrect.' };
+      }
+      if (isSupabaseConfigured && supabase && authUser) {
+        const { error: authErr } = await supabase.auth.updateUser({ password: newPassword });
+        if (authErr) {
+          return { ok: false, error: authErr.message };
+        }
+      }
+    }
+
+    if (isSupabaseConfigured && supabase && authUser) {
+      await supabase
+        .from('profiles')
+        .update({ full_name: cleanName, email: cleanEmail })
+        .eq('user_id', authUser.id);
+    }
+
+    const nextCfg = {
+      ...currentCfg,
+      name: cleanName,
+      email: cleanEmail,
+      password: newPassword ? newPassword : currentCfg.password,
+    };
+
+    const res = await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        adminConfig: nextCfg,
+      }),
+      { immediate: true }
+    );
+
+    if (!res.ok) {
+      return { ok: false, error: res.error };
+    }
+    showToast(newPassword ? 'Admin profile and password updated.' : 'Admin profile updated.');
+    return { ok: true };
+  };
+
+  // Global Shared Wiki Actions
+  const postGlobalWiki = ({ title, category, content, attachment, actor }) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const post = {
+      id: makeId('wpst'),
+      title,
+      category: category || 'General',
+      content,
+      attachment: attachment || null,
+      authorId: actor?.id || 'user',
+      authorName: actor?.name || 'Member',
+      authorEmail: actor?.email || '',
+      authorRole: actor?.role || 'Member',
+      createdAt: today,
+      updatedAt: today,
+      lastEditedBy: null,
+    };
+    const notif = {
+      id: makeId('notif'),
+      icon: 'menu_book',
+      title: 'New Wiki Posted',
+      body: `${post.authorName} posted "${post.title}" to the Global Wiki.`,
+      time: 'Just now',
+      read: false,
+    };
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiPosts: [post, ...(prev.wikiPosts || [])],
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      { immediate: true }
+    );
+    showToast('Wiki posted to global knowledge base.');
+  };
+
+  const requestWikiEdit = ({ wikiId, proposedTitle, proposedContent, reason, actor }) => {
+    const target = (latestDataRef.current.wikiPosts || []).find((p) => p.id === wikiId);
+    if (!target) return;
+
+    const req = {
+      id: makeId('wreq'),
+      wikiId,
+      authorId: target.authorId,
+      authorName: target.authorName,
+      requesterId: actor?.id || 'user',
+      requesterName: actor?.name || 'Member',
+      requesterEmail: actor?.email || '',
+      requesterRole: actor?.role || 'Member',
+      proposedTitle,
+      proposedContent,
+      reason: reason || '',
+      status: 'pending',
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    const notif = {
+      id: makeId('notif'),
+      icon: 'edit_notifications',
+      title: 'Wiki Edit Requested',
+      body: `${req.requesterName} requested an edit to "${target.title}" (sent to ${target.authorName}).`,
+      time: 'Just now',
+      read: false,
+    };
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiEditRequests: [req, ...(prev.wikiEditRequests || [])],
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      { immediate: true }
+    );
+    showToast(`Edit request sent to ${target.authorName}.`);
+  };
+
+  const reviewGlobalWikiEditRequest = (requestId, decision, actor) => {
+    const req = (latestDataRef.current.wikiEditRequests || []).find((r) => r.id === requestId);
+    if (!req) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const reviewerName = actor?.name || req.authorName || 'Author';
+
+    const notif = {
+      id: makeId('notif'),
+      icon: decision === 'accepted' ? 'check_circle' : 'cancel',
+      title: decision === 'accepted' ? 'Wiki Correction Accepted' : 'Wiki Edit Declined',
+      body:
+        decision === 'accepted'
+          ? `${reviewerName} accepted ${req.requesterName}'s edit for "${req.proposedTitle}".`
+          : `${reviewerName} declined ${req.requesterName}'s edit request for "${req.proposedTitle}".`,
+      time: 'Just now',
+      read: false,
+    };
+
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiPosts:
+          decision === 'accepted'
+            ? (prev.wikiPosts || []).map((p) =>
+                p.id === req.wikiId
+                  ? {
+                      ...p,
+                      title: req.proposedTitle,
+                      content: req.proposedContent,
+                      updatedAt: today,
+                      lastEditedBy: req.requesterName,
+                    }
+                  : p
+              )
+            : prev.wikiPosts,
+        wikiEditRequests: (prev.wikiEditRequests || []).map((r) =>
+          r.id === requestId ? { ...r, status: decision } : r
+        ),
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      { immediate: true }
+    );
+
+    showToast(
+      decision === 'accepted'
+        ? 'Correction accepted, wiki updated, and notifications sent.'
+        : 'Edit request declined and requester notified.',
+      decision === 'accepted' ? 'success' : 'info'
+    );
+  };
+
   const value = {
     data: mergedData,
     authUser,
@@ -2170,6 +2642,13 @@ export function AppProvider({ children }) {
     addStudentToTeam,
     transferStudent,
     removeStudentFromTeam,
+    importStudentsFromExcel,
+    addOrUpdateStudentUser,
+    deleteStudentUser,
+    updateAdminProfile,
+    postGlobalWiki,
+    requestWikiEdit,
+    reviewGlobalWikiEditRequest,
     acceptTalkUp,
     declineTalkUp,
     clearAllData,

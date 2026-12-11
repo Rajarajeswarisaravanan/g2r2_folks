@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { useApp } from '../context/AppContext';
+import { getTeamTheme } from '../data/teamThemes';
+import GlobalWikiSection from './GlobalWikiSection';
 import { MaterialIcon, ModalWrapper } from './SharedUI';
 
 const MONTH_NAMES = [
@@ -25,10 +28,15 @@ export default function AdminModule() {
     addStudentToTeam,
     transferStudent,
     removeStudentFromTeam,
+    importStudentsFromExcel,
+    addOrUpdateStudentUser,
+    deleteStudentUser,
+    updateAdminProfile,
     acceptTalkUp,
     declineTalkUp,
     signOut,
     clearAllData,
+    showToast,
   } = useApp();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -41,6 +49,7 @@ export default function AdminModule() {
   const [teamForm, setTeamForm] = useState({
     name: '',
     leadName: '',
+    leadDno: '',
     leadEmail: '',
     temporaryPassword: '',
     description: '',
@@ -50,9 +59,34 @@ export default function AdminModule() {
   const [showTempPass, setShowTempPass] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState(null);
   const [addStudentOpen, setAddStudentOpen] = useState(false);
-  const [studentForm, setStudentForm] = useState({ name: '', email: '', password: '' });
+  const [studentForm, setStudentForm] = useState({ dno: '', name: '', email: '', password: '' });
   const [transferTarget, setTransferTarget] = useState(null);
   const [transferDestId, setTransferDestId] = useState('');
+
+  // User Management (Excel + Unique D.No) state
+  const [userSearch, setUserSearch] = useState('');
+  const [excelRows, setExcelRows] = useState([]);
+  const [excelFileName, setExcelFileName] = useState('');
+  const [manualUserOpen, setManualUserOpen] = useState(false);
+  const [manualUserForm, setManualUserForm] = useState({
+    dno: '',
+    name: '',
+    email: '',
+    password: '',
+  });
+  const [manualUserError, setManualUserError] = useState('');
+
+  // Admin Profile state
+  const [adminProfForm, setAdminProfForm] = useState({
+    name: profile?.full_name || data.adminConfig?.name || 'Program Admin',
+    email: profile?.email || data.adminConfig?.email || 'admin@g2r2.edu',
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [adminProfError, setAdminProfError] = useState('');
+  const [adminProfSuccess, setAdminProfSuccess] = useState('');
+  const [adminProfBusy, setAdminProfBusy] = useState(false);
   const [removeTarget, setRemoveTarget] = useState(null);
   const [profileStudent, setProfileStudent] = useState(null);
 
@@ -146,6 +180,7 @@ export default function AdminModule() {
     setTeamForm({
       name: '',
       leadName: '',
+      leadDno: '',
       leadEmail: '',
       temporaryPassword: '',
       description: '',
@@ -160,11 +195,77 @@ export default function AdminModule() {
     setTeamForm({
       name: team.name,
       leadName: team.leadName,
+      leadDno: team.leadDno || '',
       leadEmail: team.leadEmail || '',
       temporaryPassword: team.temporaryPassword || '',
       description: team.description,
     });
     setTeamModalOpen(true);
+  };
+
+  const handleExcelFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setExcelFileName(file.name);
+    try {
+      const buf = await file.arrayBuffer();
+      const workbook = XLSX.read(buf, { type: 'array' });
+      const firstSheet = workbook.SheetNames[0];
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { defval: '' });
+
+      const normalized = rows.map((row, idx) => {
+        const lowerMap = {};
+        Object.keys(row).forEach((k) => {
+          lowerMap[k.trim().toLowerCase().replace(/[\s._-]+/g, '')] = row[k];
+        });
+        const dno = String(
+          lowerMap.dno || lowerMap.regno || lowerMap.rollno || lowerMap.id || ''
+        )
+          .trim()
+          .toUpperCase();
+        const name = String(
+          lowerMap.name || lowerMap.fullname || lowerMap.studentname || ''
+        ).trim();
+        const password = String(
+          lowerMap.password || lowerMap.pass || lowerMap.pwd || ''
+        ).trim();
+        const email = String(lowerMap.email || lowerMap.mail || '').trim().toLowerCase();
+        return {
+          rowNum: idx + 2,
+          dno,
+          name,
+          password,
+          email,
+          valid: Boolean(dno && name && password),
+        };
+      });
+
+      setExcelRows(normalized);
+      if (normalized.length === 0) {
+        showToast('No rows found in the uploaded Excel file.', 'info');
+      }
+    } catch (err) {
+      showToast(`Could not parse Excel file: ${err?.message || 'Invalid file'}`, 'info');
+      setExcelRows([]);
+    }
+  };
+
+  const downloadSampleExcel = () => {
+    const sample = [
+      { dno: '24UCS201', name: 'Meera Krishnan', password: 'pass123' },
+      { dno: '24UCS202', name: 'Vikram Menon', password: 'pass456' },
+    ];
+    const ws = XLSX.utils.json_to_sheet(sample);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Students');
+    XLSX.writeFile(wb, 'g2r2_students_template.xlsx');
+  };
+
+  const adminActor = {
+    id: profile?.user_id || data.adminConfig?.id || 'admin-default',
+    name: profile?.full_name || data.adminConfig?.name || 'Program Admin',
+    email: profile?.email || data.adminConfig?.email || 'admin@g2r2.edu',
+    role: 'Admin',
   };
 
   const navContent = (
@@ -193,7 +294,7 @@ export default function AdminModule() {
         </button>
       </div>
 
-      {/* Only 2 navigation items matching Stitch Admin Portal */}
+      {/* Admin Navigation */}
       <div className="p-3 flex-1 space-y-1.5">
         <button
           type="button"
@@ -210,6 +311,22 @@ export default function AdminModule() {
         >
           <MaterialIcon name="groups" className="text-[19px]" />
           Students &amp; Teams
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setAdminPage('users');
+            setMobileNavOpen(false);
+          }}
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
+            adminPage === 'users'
+              ? 'bg-admin-primary text-white shadow-sm'
+              : 'text-admin-ink-variant hover:bg-admin-surface-low hover:text-admin-ink'
+          }`}
+        >
+          <MaterialIcon name="upload_file" className="text-[19px]" />
+          User Management
         </button>
 
         <button
@@ -238,19 +355,60 @@ export default function AdminModule() {
             {pendingTalkUps.length}
           </span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setAdminPage('wiki');
+            setMobileNavOpen(false);
+          }}
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
+            adminPage === 'wiki'
+              ? 'bg-admin-primary text-white shadow-sm'
+              : 'text-admin-ink-variant hover:bg-admin-surface-low hover:text-admin-ink'
+          }`}
+        >
+          <MaterialIcon name="menu_book" className="text-[19px]" />
+          Wiki
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setAdminProfError('');
+            setAdminProfSuccess('');
+            setAdminProfForm({
+              name: profile?.full_name || data.adminConfig?.name || 'Program Admin',
+              email: profile?.email || data.adminConfig?.email || 'admin@g2r2.edu',
+              currentPassword: '',
+              newPassword: '',
+              confirmPassword: '',
+            });
+            setAdminPage('profile');
+            setMobileNavOpen(false);
+          }}
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
+            adminPage === 'profile'
+              ? 'bg-admin-primary text-white shadow-sm'
+              : 'text-admin-ink-variant hover:bg-admin-surface-low hover:text-admin-ink'
+          }`}
+        >
+          <MaterialIcon name="manage_accounts" className="text-[19px]" />
+          Profile
+        </button>
       </div>
 
       <div className="p-3 border-t border-admin-outline-variant space-y-2.5">
         <div className="flex items-center gap-2.5 px-2 py-1.5">
           <div className="h-9 w-9 rounded-full bg-admin-inverse text-white text-xs font-bold flex items-center justify-center shrink-0">
-            {profile?.initials || 'AD'}
+            {profile?.initials || 'PA'}
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-admin-ink truncate">
-              {profile?.full_name || 'Admin'}
+              {profile?.full_name || data.adminConfig?.name || 'Program Admin'}
             </p>
             <p className="text-[11px] text-admin-ink-variant truncate">
-              {profile?.email || 'Program Director'}
+              {profile?.email || data.adminConfig?.email || 'admin@g2r2.edu'}
             </p>
           </div>
         </div>
@@ -379,13 +537,39 @@ export default function AdminModule() {
                         const roster = data.students.filter((s) =>
                           s.groupIds.includes(team.id)
                         );
+                        const theme = getTeamTheme(team);
                         return (
                           <div
                             key={team.id}
-                            className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card flex flex-col justify-between gap-4"
+                            className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card flex flex-col justify-between gap-4 relative overflow-hidden"
                           >
-                            <div className="space-y-3">
+                            <div
+                              className="h-1.5 w-full absolute top-0 left-0"
+                              style={{ backgroundColor: theme.primary }}
+                            />
+                            <div className="space-y-3 pt-1">
                               <div>
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                  <span
+                                    className="px-2 py-0.5 rounded-full text-[10px] font-admin-mono font-bold"
+                                    style={{
+                                      backgroundColor: theme.soft,
+                                      color: theme.text,
+                                    }}
+                                  >
+                                    {team.teamCode || team.id}
+                                  </span>
+                                  <span
+                                    className="inline-flex items-center gap-1 text-[10px] font-semibold"
+                                    style={{ color: theme.primary }}
+                                  >
+                                    <span
+                                      className="h-2.5 w-2.5 rounded-full"
+                                      style={{ backgroundColor: theme.primary }}
+                                    />
+                                    {theme.name}
+                                  </span>
+                                </div>
                                 <h2 className="font-admin-headline text-base font-bold text-admin-ink">
                                   {team.name}
                                 </h2>
@@ -482,7 +666,7 @@ export default function AdminModule() {
                           <button
                             type="button"
                             onClick={() => {
-                              setStudentForm({ name: '', email: '', password: '' });
+                              setStudentForm({ dno: '', name: '', email: '', password: '' });
                               setAddStudentOpen(true);
                             }}
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold hover:bg-admin-primary-container"
@@ -494,53 +678,153 @@ export default function AdminModule() {
                       </div>
 
                       {/* Team Summary Card */}
-                      <div className="rounded-2xl bg-white border border-admin-outline-variant p-6 shadow-admin-card space-y-5">
-                        <div className="flex flex-wrap items-start gap-4">
-                          <div className="space-y-1 flex-1 min-w-0">
-                            <h1 className="font-admin-headline text-xl sm:text-2xl font-bold text-admin-ink">
-                              {selectedTeam.name}
-                            </h1>
-                            <p className="text-sm text-admin-ink-variant">
-                              {selectedTeam.description}
-                            </p>
-                          </div>
-                        </div>
+                      {(() => {
+                        const teamTheme = getTeamTheme(selectedTeam);
+                        return (
+                          <div className="rounded-2xl bg-white border border-admin-outline-variant p-6 shadow-admin-card space-y-5 relative overflow-hidden">
+                            <div
+                              className="h-1.5 w-full absolute top-0 left-0"
+                              style={{ backgroundColor: teamTheme.primary }}
+                            />
+                            <div className="flex flex-wrap items-start gap-4 pt-1">
+                              <div className="space-y-1 flex-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span
+                                    className="px-2.5 py-0.5 rounded-full text-[11px] font-admin-mono font-bold"
+                                    style={{
+                                      backgroundColor: teamTheme.soft,
+                                      color: teamTheme.text,
+                                    }}
+                                  >
+                                    ID: {selectedTeam.teamCode || selectedTeam.id}
+                                  </span>
+                                  <span
+                                    className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                                    style={{
+                                      backgroundColor: teamTheme.soft,
+                                      color: teamTheme.primary,
+                                    }}
+                                  >
+                                    Theme: {teamTheme.name}
+                                  </span>
+                                </div>
+                                <h1 className="font-admin-headline text-xl sm:text-2xl font-bold text-admin-ink">
+                                  {selectedTeam.name}
+                                </h1>
+                                <p className="text-sm text-admin-ink-variant">
+                                  {selectedTeam.description}
+                                </p>
+                              </div>
+                            </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-admin-outline-variant">
-                          <div className="rounded-xl bg-admin-surface-low p-3">
-                            <span className="text-[11px] text-admin-ink-variant block">
-                              Team lead
-                            </span>
-                            <span className="text-sm font-bold text-admin-ink">
-                              {selectedTeam.leadName}
-                            </span>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-admin-outline-variant">
+                              <div className="rounded-xl bg-admin-surface-low p-3">
+                                <span className="text-[11px] text-admin-ink-variant block">
+                                  Team lead
+                                </span>
+                                <span className="text-sm font-bold text-admin-ink">
+                                  {selectedTeam.leadName}
+                                </span>
+                              </div>
+                              <div className="rounded-xl bg-admin-surface-low p-3">
+                                <span className="text-[11px] text-admin-ink-variant block">
+                                  Assigned tasks
+                                </span>
+                                <span className="font-admin-mono text-lg font-bold text-admin-ink tabular-nums">
+                                  {tasksCount}
+                                </span>
+                              </div>
+                              <div className="rounded-xl bg-admin-surface-low p-3">
+                                <span className="text-[11px] text-admin-ink-variant block">
+                                  No. of meetups
+                                </span>
+                                <span className="font-admin-mono text-lg font-bold text-admin-ink tabular-nums">
+                                  {meetupsCount}
+                                </span>
+                              </div>
+                              <div className="rounded-xl bg-admin-surface-low p-3">
+                                <span className="text-[11px] text-admin-ink-variant block">
+                                  No. of TalkUps
+                                </span>
+                                <span className="font-admin-mono text-lg font-bold text-admin-ink tabular-nums">
+                                  {talkUpsCount}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                          <div className="rounded-xl bg-admin-surface-low p-3">
-                            <span className="text-[11px] text-admin-ink-variant block">
-                              Assigned tasks
-                            </span>
-                            <span className="font-admin-mono text-lg font-bold text-admin-ink tabular-nums">
-                              {tasksCount}
-                            </span>
+                        );
+                      })()}
+
+                      {/* Active Tasks (Due Date Not Completed) */}
+                      {(() => {
+                        const todayIso = new Date().toISOString().slice(0, 10);
+                        const activeDueTasks = data.tasks.filter(
+                          (t) =>
+                            t.groupId === selectedTeam.id &&
+                            (!t.dueDate || t.dueDate >= todayIso)
+                        );
+                        return (
+                          <div className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <h2 className="font-admin-headline text-base font-bold text-admin-ink">
+                                  Active Tasks (Due Date Open) ({activeDueTasks.length})
+                                </h2>
+                                <p className="text-xs text-admin-ink-variant">
+                                  Tasks assigned to this team whose due date has not ended yet
+                                </p>
+                              </div>
+                            </div>
+                            {activeDueTasks.length === 0 ? (
+                              <p className="text-xs text-admin-ink-variant">
+                                No upcoming tasks with open due dates.
+                              </p>
+                            ) : (
+                              <div className="divide-y divide-admin-outline-variant">
+                                {activeDueTasks.map((t) => {
+                                  const subs = data.submissions.filter(
+                                    (s) =>
+                                      s.taskId === t.id &&
+                                      ['Completed', 'Approved', 'Submitted'].includes(s.status)
+                                  );
+                                  const pendingCnt = Math.max(0, roster.length - subs.length);
+                                  return (
+                                    <div
+                                      key={t.id}
+                                      className="py-3 flex flex-wrap items-center justify-between gap-3"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-2">
+                                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-admin-navy-container text-admin-on-navy">
+                                            {t.type}
+                                          </span>
+                                          <span className="text-sm font-semibold text-admin-ink truncate">
+                                            {t.title}
+                                          </span>
+                                        </div>
+                                        <p className="text-xs text-admin-ink-variant mt-0.5 line-clamp-1">
+                                          {t.instructions}
+                                        </p>
+                                      </div>
+                                      <div className="flex items-center gap-2 text-xs shrink-0 tabular-nums">
+                                        <span className="font-admin-mono text-admin-ink-variant">
+                                          Due {t.dueDate}
+                                        </span>
+                                        <span className="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-semibold text-[11px]">
+                                          {subs.length} Done
+                                        </span>
+                                        <span className="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-semibold text-[11px]">
+                                          {pendingCnt} Pending
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
-                          <div className="rounded-xl bg-admin-surface-low p-3">
-                            <span className="text-[11px] text-admin-ink-variant block">
-                              No. of meetups
-                            </span>
-                            <span className="font-admin-mono text-lg font-bold text-admin-ink tabular-nums">
-                              {meetupsCount}
-                            </span>
-                          </div>
-                          <div className="rounded-xl bg-admin-surface-low p-3">
-                            <span className="text-[11px] text-admin-ink-variant block">
-                              No. of TalkUps
-                            </span>
-                            <span className="font-admin-mono text-lg font-bold text-admin-ink tabular-nums">
-                              {talkUpsCount}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
+                        );
+                      })()}
 
                       {/* Pending Membership Requests */}
                       {(() => {
@@ -632,9 +916,16 @@ export default function AdminModule() {
                                   {stu.initials}
                                 </span>
                                 <div className="min-w-0">
-                                  <h3 className="text-sm font-bold text-admin-ink truncate">
-                                    {stu.name}
-                                  </h3>
+                                  <div className="flex items-center gap-1.5">
+                                    <h3 className="text-sm font-bold text-admin-ink truncate">
+                                      {stu.name}
+                                    </h3>
+                                    {stu.dno && (
+                                      <span className="px-1.5 py-0.5 rounded bg-admin-surface-low text-[10px] font-admin-mono font-semibold text-admin-ink-variant shrink-0">
+                                        {stu.dno}
+                                      </span>
+                                    )}
+                                  </div>
                                   <p className="text-xs text-admin-ink-variant truncate font-admin-mono">
                                     {stu.email}
                                   </p>
@@ -1061,6 +1352,398 @@ export default function AdminModule() {
               )}
             </div>
           )}
+
+          {/* SCREEN D: USER MANAGEMENT (EXCEL UPLOAD + UNIQUE D.NO) */}
+          {adminPage === 'users' && (
+            <div className="space-y-6 animate-surface-enter">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h1 className="font-admin-headline text-2xl sm:text-3xl font-bold text-admin-ink">
+                    User Management
+                  </h1>
+                  <p className="text-sm text-admin-ink-variant mt-1">
+                    Upload Excel to extract student D.No, Name &amp; Password or manage unique D.No accounts
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadSampleExcel}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-admin-outline-variant bg-white text-xs font-semibold text-admin-ink hover:bg-admin-surface-low"
+                  >
+                    <MaterialIcon name="download" className="text-[16px]" />
+                    Sample Excel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualUserError('');
+                      setManualUserForm({ dno: '', name: '', email: '', password: '' });
+                      setManualUserOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold hover:bg-admin-primary-container"
+                  >
+                    <MaterialIcon name="person_add" className="text-[16px]" />
+                    Add Student
+                  </button>
+                </div>
+              </div>
+
+              {/* Excel Bulk Upload Card */}
+              <div className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-admin-headline text-base font-bold text-admin-ink">
+                      Upload Student Excel (.xlsx, .xls, .csv)
+                    </h2>
+                    <p className="text-xs text-admin-ink-variant">
+                      Required columns: <code className="font-admin-mono">dno</code>,{' '}
+                      <code className="font-admin-mono">name</code>,{' '}
+                      <code className="font-admin-mono">password</code> (optional:{' '}
+                      <code className="font-admin-mono">email</code>). Each D.No is kept unique.
+                    </p>
+                  </div>
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-admin-navy text-white text-xs font-semibold hover:opacity-90">
+                    <MaterialIcon name="upload_file" className="text-[17px]" />
+                    Choose Excel File
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      onChange={handleExcelFileChange}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                {excelRows.length > 0 && (
+                  <div className="space-y-3 pt-2 border-t border-admin-outline-variant">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-admin-ink">
+                        Preview from <span className="font-admin-mono">{excelFileName}</span> (
+                        {excelRows.filter((r) => r.valid).length} valid / {excelRows.length} rows)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExcelRows([]);
+                            setExcelFileName('');
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+                        >
+                          Clear
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await importStudentsFromExcel(excelRows);
+                            setExcelRows([]);
+                            setExcelFileName('');
+                          }}
+                          className="px-4 py-1.5 rounded-lg bg-admin-primary text-white text-xs font-semibold hover:bg-admin-primary-container"
+                        >
+                          Save to Database
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-60 overflow-auto rounded-xl border border-admin-outline-variant">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-admin-surface-low text-admin-ink-variant uppercase text-[11px]">
+                          <tr>
+                            <th className="px-3 py-2">D.No</th>
+                            <th className="px-3 py-2">Name</th>
+                            <th className="px-3 py-2">Password</th>
+                            <th className="px-3 py-2">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-admin-outline-variant">
+                          {excelRows.map((row, idx) => (
+                            <tr key={`${row.dno}-${idx}`}>
+                              <td className="px-3 py-2 font-admin-mono font-semibold">
+                                {row.dno || '—'}
+                              </td>
+                              <td className="px-3 py-2">{row.name || '—'}</td>
+                              <td className="px-3 py-2 font-admin-mono">
+                                {row.password ? '••••••' : '—'}
+                              </td>
+                              <td className="px-3 py-2">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                    row.valid
+                                      ? 'bg-success-container text-on-success-container'
+                                      : 'bg-error-container text-on-error-container'
+                                  }`}
+                                >
+                                  {row.valid ? 'Ready' : 'Missing fields'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Student Directory */}
+              <div className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-admin-headline text-base font-bold text-admin-ink">
+                    Registered Students ({data.students.length})
+                  </h2>
+                  <div className="relative w-full sm:w-72">
+                    <MaterialIcon
+                      name="search"
+                      className="text-[18px] text-admin-outline absolute left-3 top-1/2 -translate-y-1/2"
+                    />
+                    <input
+                      type="search"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Search by D.No, name, or email"
+                      className="w-full rounded-lg border border-admin-outline-variant bg-admin-surface pl-9 pr-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {data.students
+                    .filter((s) => {
+                      const q = userSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        (s.dno || '').toLowerCase().includes(q) ||
+                        s.name.toLowerCase().includes(q) ||
+                        (s.email || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((stu) => {
+                      const leadTeam = activeTeams.find(
+                        (t) =>
+                          (stu.dno &&
+                            t.leadDno &&
+                            t.leadDno.toUpperCase() === stu.dno.toUpperCase()) ||
+                          (t.leadEmail &&
+                            stu.email &&
+                            t.leadEmail.toLowerCase() === stu.email.toLowerCase())
+                      );
+                      return (
+                        <div
+                          key={stu.id}
+                          className="rounded-xl border border-admin-outline-variant bg-admin-surface p-4 space-y-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="inline-block px-2 py-0.5 rounded bg-admin-navy-container text-admin-on-navy text-[10px] font-admin-mono font-bold mb-1">
+                                {stu.dno || 'NO-DNO'}
+                              </span>
+                              <h3 className="text-sm font-bold text-admin-ink truncate">
+                                {stu.name}
+                              </h3>
+                              <p className="text-xs text-admin-ink-variant font-admin-mono truncate">
+                                {stu.email}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => deleteStudentUser(stu.id)}
+                              className="text-xs font-semibold text-error hover:underline shrink-0"
+                            >
+                              Remove
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {leadTeam && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-container text-on-warning-container">
+                                Lead: {leadTeam.name}
+                              </span>
+                            )}
+                            {stu.groupIds.map((gid) => {
+                              const g = activeTeams.find((t) => t.id === gid);
+                              return g ? (
+                                <span
+                                  key={gid}
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-admin-outline-variant text-admin-ink"
+                                >
+                                  {g.name}
+                                </span>
+                              ) : null;
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SCREEN E: GLOBAL WIKI */}
+          {adminPage === 'wiki' && <GlobalWikiSection currentActor={adminActor} />}
+
+          {/* SCREEN F: ADMIN PROFILE & PASSWORD */}
+          {adminPage === 'profile' && (
+            <div className="space-y-6 animate-surface-enter max-w-xl">
+              <div>
+                <h1 className="font-admin-headline text-2xl sm:text-3xl font-bold text-admin-ink">
+                  Admin Profile
+                </h1>
+                <p className="text-sm text-admin-ink-variant mt-1">
+                  Update your administrator details and change your login password
+                </p>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (adminProfBusy) return;
+                  setAdminProfError('');
+                  setAdminProfSuccess('');
+                  if (!adminProfForm.name.trim() || !adminProfForm.email.trim()) {
+                    setAdminProfError('Name and Email are required.');
+                    return;
+                  }
+                  if (adminProfForm.newPassword) {
+                    if (!adminProfForm.currentPassword) {
+                      setAdminProfError('Please enter your current password.');
+                      return;
+                    }
+                    if (adminProfForm.newPassword.length < 6) {
+                      setAdminProfError('New password must be at least 6 characters.');
+                      return;
+                    }
+                    if (adminProfForm.newPassword !== adminProfForm.confirmPassword) {
+                      setAdminProfError('New passwords do not match.');
+                      return;
+                    }
+                  }
+                  setAdminProfBusy(true);
+                  try {
+                    const res = await updateAdminProfile(adminProfForm);
+                    if (!res?.ok) {
+                      setAdminProfError(res?.error || 'Could not update profile.');
+                      return;
+                    }
+                    setAdminProfForm((p) => ({
+                      ...p,
+                      currentPassword: '',
+                      newPassword: '',
+                      confirmPassword: '',
+                    }));
+                    setAdminProfSuccess('Admin profile saved.');
+                  } finally {
+                    setAdminProfBusy(false);
+                  }
+                }}
+                className="rounded-2xl bg-white border border-admin-outline-variant p-6 shadow-admin-card space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={adminProfForm.name}
+                    onChange={(e) =>
+                      setAdminProfForm((p) => ({ ...p, name: e.target.value }))
+                    }
+                    className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Admin Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={adminProfForm.email}
+                    onChange={(e) =>
+                      setAdminProfForm((p) => ({ ...p, email: e.target.value }))
+                    }
+                    className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div className="pt-3 border-t border-admin-outline-variant space-y-3">
+                  <h2 className="font-admin-headline text-sm font-bold text-admin-ink">
+                    Change Password
+                  </h2>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">
+                      Current Password {adminProfForm.newPassword ? '*' : '(optional)'}
+                    </label>
+                    <input
+                      type="password"
+                      required={Boolean(adminProfForm.newPassword)}
+                      value={adminProfForm.currentPassword}
+                      onChange={(e) =>
+                        setAdminProfForm((p) => ({ ...p, currentPassword: e.target.value }))
+                      }
+                      className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">
+                        New Password
+                      </label>
+                      <input
+                        type="password"
+                        minLength={6}
+                        value={adminProfForm.newPassword}
+                        onChange={(e) =>
+                          setAdminProfForm((p) => ({ ...p, newPassword: e.target.value }))
+                        }
+                        placeholder="Min 6 characters"
+                        className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">
+                        Confirm New Password
+                      </label>
+                      <input
+                        type="password"
+                        minLength={6}
+                        required={Boolean(adminProfForm.newPassword)}
+                        value={adminProfForm.confirmPassword}
+                        onChange={(e) =>
+                          setAdminProfForm((p) => ({
+                            ...p,
+                            confirmPassword: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {adminProfError && (
+                  <div className="rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-medium">
+                    {adminProfError}
+                  </div>
+                )}
+                {adminProfSuccess && (
+                  <div className="rounded-lg bg-success-container text-on-success-container px-3 py-2 text-xs font-semibold">
+                    {adminProfSuccess}
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="submit"
+                    disabled={adminProfBusy}
+                    className="px-5 py-2.5 rounded-lg bg-admin-primary text-white text-xs font-semibold hover:bg-admin-primary-container disabled:opacity-60"
+                  >
+                    {adminProfBusy ? 'Saving...' : 'Save Profile'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
         </main>
       </div>
 
@@ -1110,6 +1793,18 @@ export default function AdminModule() {
               onChange={(e) => setTeamForm((p) => ({ ...p, leadName: e.target.value }))}
               placeholder="e.g., Lead Full Name"
               className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">
+              Lead D.No (optional — prevents leading 2 teams)
+            </label>
+            <input
+              type="text"
+              value={teamForm.leadDno}
+              onChange={(e) => setTeamForm((p) => ({ ...p, leadDno: e.target.value }))}
+              placeholder="e.g., 24UCS101"
+              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
             />
           </div>
           <div>
@@ -1255,7 +1950,20 @@ export default function AdminModule() {
           className="space-y-3"
         >
           <div>
-            <label className="block text-xs font-semibold mb-1">Student full name</label>
+            <label className="block text-xs font-semibold mb-1">Unique D.No *</label>
+            <input
+              type="text"
+              required
+              value={studentForm.dno}
+              onChange={(e) =>
+                setStudentForm((p) => ({ ...p, dno: e.target.value }))
+              }
+              placeholder="e.g., 24UCS105"
+              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Student full name *</label>
             <input
               type="text"
               required
@@ -1267,14 +1975,14 @@ export default function AdminModule() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Student email</label>
+            <label className="block text-xs font-semibold mb-1">Student email (optional)</label>
             <input
               type="email"
-              required
               value={studentForm.email}
               onChange={(e) =>
                 setStudentForm((p) => ({ ...p, email: e.target.value }))
               }
+              placeholder="Auto-generated from D.No if blank"
               className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
             />
           </div>
@@ -1398,7 +2106,11 @@ export default function AdminModule() {
         open={Boolean(profileStudent)}
         onClose={() => setProfileStudent(null)}
         title={profileStudent?.name || ''}
-        subtitle={profileStudent?.email}
+        subtitle={
+          profileStudent
+            ? `${profileStudent.dno ? `D.No: ${profileStudent.dno} · ` : ''}${profileStudent.email}`
+            : ''
+        }
         maxWidth="max-w-xl"
       >
         {profileStudent && (
@@ -1407,6 +2119,11 @@ export default function AdminModule() {
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-admin-navy-container text-admin-on-navy">
                 Student
               </span>
+              {profileStudent.dno && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-admin-mono font-semibold bg-admin-surface-low text-admin-ink">
+                  D.No: {profileStudent.dno}
+                </span>
+              )}
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-admin-surface-low text-admin-ink">
                 Active Group:{' '}
                 {selectedTeam?.name ||
@@ -1420,16 +2137,27 @@ export default function AdminModule() {
               const stuTalks = data.talks.filter(
                 (t) => t.requesterId === profileStudent.id
               ).length;
-              const stuWikis = data.wikiProposals.filter(
+              const stuWikis = (data.wikiPosts || []).filter(
                 (w) => w.authorId === profileStudent.id
               ).length;
               const stuSubs = data.submissions.filter(
                 (s) => s.studentId === profileStudent.id
               );
+              const completedSubs = stuSubs.filter((s) =>
+                ['Completed', 'Approved', 'Submitted'].includes(s.status)
+              );
 
               return (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="rounded-xl bg-admin-surface-low p-3">
+                      <span className="font-admin-mono text-xl font-bold block tabular-nums">
+                        {completedSubs.length}
+                      </span>
+                      <span className="text-xs text-admin-ink-variant">
+                        Completed Tasks
+                      </span>
+                    </div>
                     <div className="rounded-xl bg-admin-surface-low p-3">
                       <span className="font-admin-mono text-xl font-bold block tabular-nums">
                         {stuTalks}
@@ -1443,21 +2171,21 @@ export default function AdminModule() {
                         {stuWikis}
                       </span>
                       <span className="text-xs text-admin-ink-variant">
-                        Wiki Proposals
+                        Wiki Posts
                       </span>
                     </div>
                   </div>
 
                   <div className="space-y-2">
                     <h4 className="font-admin-headline text-sm font-bold text-admin-ink">
-                      Assigned Tasks ({stuSubs.length})
+                      Completed Tasks ({completedSubs.length})
                     </h4>
-                    {stuSubs.length === 0 ? (
+                    {completedSubs.length === 0 ? (
                       <p className="text-xs text-admin-ink-variant">
-                        No task submissions recorded yet.
+                        No completed tasks recorded yet.
                       </p>
                     ) : (
-                      stuSubs.map((sub) => {
+                      completedSubs.map((sub) => {
                         const taskObj = data.tasks.find((t) => t.id === sub.taskId);
                         return (
                           <div
@@ -1479,16 +2207,8 @@ export default function AdminModule() {
                                 </a>
                               )}
                             </div>
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                ['Completed', 'Approved', 'Submitted'].includes(sub.status)
-                                  ? 'bg-success-container text-on-success-container'
-                                  : 'bg-warning-container text-on-warning-container'
-                              }`}
-                            >
-                              {['Completed', 'Approved', 'Submitted'].includes(sub.status)
-                                ? 'Completed'
-                                : sub.status}
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-container text-on-success-container">
+                              Completed
                             </span>
                           </div>
                         );
@@ -1500,6 +2220,98 @@ export default function AdminModule() {
             })()}
           </div>
         )}
+      </ModalWrapper>
+
+      {/* MANUAL ADD STUDENT MODAL (USER MANAGEMENT) */}
+      <ModalWrapper
+        open={manualUserOpen}
+        onClose={() => setManualUserOpen(false)}
+        title="Add Student User"
+        subtitle="Each student requires a unique D.No"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setManualUserError('');
+            const res = await addOrUpdateStudentUser(manualUserForm);
+            if (!res?.ok) {
+              setManualUserError(res?.error || 'Could not save student.');
+              return;
+            }
+            setManualUserOpen(false);
+          }}
+          className="space-y-3"
+        >
+          <div>
+            <label className="block text-xs font-semibold mb-1">Unique D.No *</label>
+            <input
+              type="text"
+              required
+              value={manualUserForm.dno}
+              onChange={(e) =>
+                setManualUserForm((p) => ({ ...p, dno: e.target.value }))
+              }
+              placeholder="e.g., 24UCS201"
+              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Full Name *</label>
+            <input
+              type="text"
+              required
+              value={manualUserForm.name}
+              onChange={(e) =>
+                setManualUserForm((p) => ({ ...p, name: e.target.value }))
+              }
+              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Email (optional)</label>
+            <input
+              type="email"
+              value={manualUserForm.email}
+              onChange={(e) =>
+                setManualUserForm((p) => ({ ...p, email: e.target.value }))
+              }
+              placeholder="Auto-generated from D.No if blank"
+              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Password *</label>
+            <input
+              type="text"
+              required
+              value={manualUserForm.password}
+              onChange={(e) =>
+                setManualUserForm((p) => ({ ...p, password: e.target.value }))
+              }
+              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          {manualUserError && (
+            <div className="rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-medium">
+              {manualUserError}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setManualUserOpen(false)}
+              className="px-4 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold"
+            >
+              Save Student
+            </button>
+          </div>
+        </form>
       </ModalWrapper>
 
       {/* DECLINE TALKUP MODAL */}
@@ -1554,7 +2366,7 @@ export default function AdminModule() {
         aria-label="Mobile Navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-admin-outline-variant pb-safe"
       >
-        <div className="grid grid-cols-3 max-w-md mx-auto">
+        <div className="grid grid-cols-5 max-w-lg mx-auto">
           <button
             type="button"
             onClick={() => {
@@ -1575,6 +2387,21 @@ export default function AdminModule() {
 
           <button
             type="button"
+            onClick={() => setAdminPage('users')}
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+              adminPage === 'users' ? 'text-admin-primary' : 'text-admin-ink-variant'
+            }`}
+          >
+            <MaterialIcon
+              name="upload_file"
+              filled={adminPage === 'users'}
+              className="text-[20px]"
+            />
+            <span>Users</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setAdminPage('hub')}
             className={`relative flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
               adminPage === 'hub' ? 'text-admin-primary' : 'text-admin-ink-variant'
@@ -1587,7 +2414,7 @@ export default function AdminModule() {
             />
             <span>Hub</span>
             {pendingTalkUps.length > 0 && (
-              <span className="absolute top-1.5 right-1/4 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-admin-secondary text-white tabular-nums">
+              <span className="absolute top-1.5 right-2 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-admin-secondary text-white tabular-nums">
                 {pendingTalkUps.length}
               </span>
             )}
@@ -1595,8 +2422,25 @@ export default function AdminModule() {
 
           <button
             type="button"
+            onClick={() => setAdminPage('wiki')}
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+              adminPage === 'wiki' ? 'text-admin-primary' : 'text-admin-ink-variant'
+            }`}
+          >
+            <MaterialIcon
+              name="menu_book"
+              filled={adminPage === 'wiki'}
+              className="text-[20px]"
+            />
+            <span>Wiki</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setMobileNavOpen(true)}
-            className="flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold text-admin-ink-variant"
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold ${
+              adminPage === 'profile' ? 'text-admin-primary' : 'text-admin-ink-variant'
+            }`}
           >
             <MaterialIcon name="menu" className="text-[20px]" />
             <span>Menu</span>

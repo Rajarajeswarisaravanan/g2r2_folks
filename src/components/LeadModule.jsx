@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { getTeamTheme } from '../data/teamThemes';
+import GlobalWikiSection from './GlobalWikiSection';
 import { GroupCalendar, MaterialIcon, ModalWrapper } from './SharedUI';
 
 export default function LeadModule() {
@@ -24,12 +26,13 @@ export default function LeadModule() {
     cancelMeetup,
     createLeadTalk,
     reviewTalkRequest,
-    reviewWikiProposal,
+    markAllNotificationsRead,
     signOut,
     showToast,
   } = useApp();
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [newLeadPass, setNewLeadPass] = useState('');
   const [confirmLeadPass, setConfirmLeadPass] = useState('');
   const [leadPassError, setLeadPassError] = useState('');
@@ -86,7 +89,15 @@ export default function LeadModule() {
   });
   const [talkReviewDates, setTalkReviewDates] = useState({});
   const [talkReviewNotes, setTalkReviewNotes] = useState({});
-  const [wikiNotes, setWikiNotes] = useState({});
+
+  const leadTheme = getTeamTheme(leadGroup);
+  const unreadNotifCount = data.notifications.filter((n) => !n.read).length;
+  const leadActor = {
+    id: profile?.user_id || leadGroup?.leadId || 'lead',
+    name: profile?.full_name || leadGroup?.leadName || 'Team Lead',
+    email: profile?.email || leadGroup?.leadEmail || '',
+    role: 'Team Lead',
+  };
 
   // Team Progress state
   const [selectedMemberId, setSelectedMemberId] = useState(null);
@@ -213,20 +224,27 @@ export default function LeadModule() {
     { id: 'tasks', label: 'Tasks', icon: 'assignment_turned_in' },
     { id: 'meetups', label: 'Meetups & Talks', icon: 'event_note' },
     { id: 'progress', label: 'Team Progress', icon: 'monitoring' },
+    { id: 'wiki', label: 'Wiki', icon: 'menu_book' },
   ];
 
   const navContent = (
     <div className="flex flex-col h-full bg-surface-bright border-r border-outline-variant">
       <div className="p-4 border-b border-outline-variant flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <span className="h-9 w-9 rounded-xl bg-primary text-brand-orange flex items-center justify-center">
+          <span
+            className="h-9 w-9 rounded-xl text-white flex items-center justify-center"
+            style={{ backgroundColor: leadTheme.primary }}
+          >
             <MaterialIcon name="track_changes" className="text-[20px]" />
           </span>
           <div>
             <span className="font-display font-bold text-sm text-on-surface block">
               g2r2 folks
             </span>
-            <span className="text-[10px] font-bold tracking-wider uppercase text-secondary">
+            <span
+              className="text-[10px] font-bold tracking-wider uppercase"
+              style={{ color: leadTheme.primary }}
+            >
               LEAD SPACE
             </span>
           </div>
@@ -251,9 +269,14 @@ export default function LeadModule() {
               setSelectedTaskId(null);
               setMobileNavOpen(false);
             }}
+            style={
+              leadPage === item.id
+                ? { backgroundColor: leadTheme.primary, color: '#FFFFFF' }
+                : undefined
+            }
             className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
               leadPage === item.id
-                ? 'bg-primary text-on-primary shadow-sm'
+                ? 'shadow-sm'
                 : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
             }`}
           >
@@ -264,9 +287,16 @@ export default function LeadModule() {
 
         <div className="pt-4 mt-4 border-t border-outline-variant px-2">
           <span className="text-[10px] font-bold uppercase tracking-wider text-outline block mb-1.5">
-            MANAGED GROUP
+            MANAGED GROUP · {leadTheme.name}
           </span>
-          <div className="rounded-lg bg-accent-cyan-soft/70 border border-brand-sky/30 px-3 py-2 text-xs font-semibold text-primary">
+          <div
+            className="rounded-lg border px-3 py-2 text-xs font-semibold"
+            style={{
+              backgroundColor: leadTheme.soft,
+              borderColor: leadTheme.border,
+              color: leadTheme.text,
+            }}
+          >
             {leadGroup?.name}
           </div>
         </div>
@@ -274,7 +304,10 @@ export default function LeadModule() {
 
       <div className="p-3 border-t border-outline-variant space-y-2.5">
         <div className="flex items-center gap-2.5 px-2 py-1.5">
-          <div className="h-9 w-9 rounded-full bg-secondary text-white text-xs font-bold flex items-center justify-center shrink-0">
+          <div
+            className="h-9 w-9 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
+            style={{ backgroundColor: leadTheme.primary }}
+          >
             {(leadGroup?.leadName || 'TL')
               .split(/\s+/)
               .map((p) => p[0] || '')
@@ -351,21 +384,81 @@ export default function LeadModule() {
                     {leadGroup?.name} · A calm view of how your team is doing
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLeadPage('tasks');
-                    setCreateTaskOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container transition"
-                >
-                  <MaterialIcon name="add" className="text-[18px]" />
-                  New Task
-                </button>
+                <div className="flex items-center gap-2 relative">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setNotifOpen((o) => !o)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-surface-bright border border-outline-variant text-xs font-semibold text-on-surface hover:bg-surface-container-low transition"
+                    >
+                      <MaterialIcon name="notifications" className="text-[18px]" />
+                      <span className="hidden sm:inline">Notifications</span>
+                      {unreadNotifCount > 0 && (
+                        <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-brand-orange text-white text-[11px] font-bold inline-flex items-center justify-center tabular-nums">
+                          {unreadNotifCount}
+                        </span>
+                      )}
+                    </button>
+
+                    {notifOpen && (
+                      <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-xl bg-surface-bright border border-outline-variant shadow-xl p-4 z-30">
+                        <div className="flex items-center justify-between pb-2.5 border-b border-outline-variant">
+                          <span className="font-headline text-sm font-semibold text-on-surface">
+                            Notifications
+                          </span>
+                          <button
+                            type="button"
+                            onClick={markAllNotificationsRead}
+                            className="text-xs font-semibold text-primary hover:underline"
+                          >
+                            Mark all read
+                          </button>
+                        </div>
+                        <div className="divide-y divide-outline-variant max-h-64 overflow-y-auto">
+                          {data.notifications.length === 0 ? (
+                            <p className="py-4 text-center text-xs text-on-surface-variant">
+                              No notifications yet.
+                            </p>
+                          ) : (
+                            data.notifications.map((n) => (
+                              <div key={n.id} className={`py-2.5 flex gap-2.5 ${n.read ? 'opacity-65' : ''}`}>
+                                <span className="h-7 w-7 rounded-lg bg-accent-cyan-soft text-primary flex items-center justify-center shrink-0">
+                                  <MaterialIcon name={n.icon || 'notifications'} className="text-[16px]" />
+                                </span>
+                                <div>
+                                  <p className="text-xs font-semibold text-on-surface">{n.title}</p>
+                                  <p className="text-xs text-on-surface-variant mt-0.5">{n.body}</p>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLeadPage('tasks');
+                      setCreateTaskOpen(true);
+                    }}
+                    style={{ backgroundColor: leadTheme.primary, color: '#FFFFFF' }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold hover:opacity-90 transition"
+                  >
+                    <MaterialIcon name="add" className="text-[18px]" />
+                    New Task
+                  </button>
+                </div>
               </div>
 
               {/* Greeting Card */}
-              <div className="rounded-2xl bg-primary-container text-white p-6 flex flex-wrap items-center justify-between gap-4 hero-stripes">
+              <div
+                className="rounded-2xl text-white p-6 flex flex-wrap items-center justify-between gap-4"
+                style={{
+                  background: `linear-gradient(135deg, ${leadTheme.dark} 0%, ${leadTheme.primary} 100%)`,
+                }}
+              >
                 <div className="space-y-1.5 max-w-xl">
                   <h2 className="font-headline text-xl font-bold">
                     Your team is making steady progress
@@ -428,17 +521,14 @@ export default function LeadModule() {
 
                     <button
                       type="button"
-                      onClick={() => {
-                        setLeadMeetupsTab('wiki');
-                        setLeadPage('meetups');
-                      }}
+                      onClick={() => setLeadPage('wiki')}
                       className="text-left rounded-xl border border-outline-variant bg-surface p-4 hover:border-primary/40 transition"
                     >
                       <span className="font-mono text-2xl font-bold text-on-surface tabular-nums block">
-                        {pendingWikisCount}
+                        {(data.wikiPosts || []).length}
                       </span>
                       <span className="text-xs font-semibold text-on-surface-variant">
-                        {pendingWikisCount} Wiki Edits
+                        Global Wiki Posts
                       </span>
                     </button>
                   </div>
@@ -1067,17 +1157,16 @@ export default function LeadModule() {
             </div>
           )}
 
-          {/* SCREEN 3E: MEETUPS, TALKS & WIKI */}
+          {/* SCREEN 3E: MEETUPS & TALKS */}
           {leadPage === 'meetups' && (
             <div className="space-y-6 animate-surface-enter">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
-                    Meetups, Talks &amp; Wiki
+                    Meetups &amp; Talks
                   </h1>
                   <p className="text-sm text-on-surface-variant mt-1">
-                    Manage group meetups on the calendar, approve talk requests for Admin,
-                    and approve wiki edits
+                    Manage group meetups on the calendar and approve talk requests for Admin
                   </p>
                 </div>
 
@@ -1103,12 +1192,11 @@ export default function LeadModule() {
                 )}
               </div>
 
-              {/* 3 Segmented Tabs */}
+              {/* 2 Segmented Tabs */}
               <div className="inline-flex flex-wrap max-w-full rounded-xl bg-surface-container-low p-1 border border-outline-variant gap-1">
                 {[
                   { id: 'meetups', label: 'Meetups' },
                   { id: 'talks', label: `Talk Requests (${pendingTalksCount})` },
-                  { id: 'wiki', label: `Wiki Proposals (${pendingWikisCount})` },
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -1416,99 +1504,6 @@ export default function LeadModule() {
                   })}
                 </div>
               )}
-
-              {leadMeetupsTab === 'wiki' && (
-                <div className="space-y-4">
-                  {sortedWikis.map((wp) => {
-                    const isUpToDate = wp.baseRevision === liveWiki.revision;
-                    const noteVal = wikiNotes[wp.id] ?? wp.leadNote ?? '';
-                    return (
-                      <div
-                        key={wp.id}
-                        className="rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-4 shadow-subtle"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <h3 className="font-headline text-base font-bold text-on-surface">
-                              {wp.summary}
-                            </h3>
-                            <p className="text-xs text-outline">
-                              Proposed by {wp.authorName} · {wp.createdAt}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                isUpToDate
-                                  ? 'bg-success-container text-on-success-container'
-                                  : 'bg-warning-container text-on-warning-container'
-                              }`}
-                            >
-                              {isUpToDate
-                                ? `Up-to-date base (${wp.baseRevision})`
-                                : `Outdated base (${wp.baseRevision} vs ${liveWiki.revision})`}
-                            </span>
-                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-surface-container-low text-on-surface">
-                              {wp.status}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          <div className="rounded-xl border border-outline-variant bg-surface p-3.5 space-y-1.5">
-                            <span className="text-[11px] font-bold uppercase text-outline block">
-                              Current Live ({liveWiki.revision})
-                            </span>
-                            <ol className="list-decimal pl-4 space-y-1 text-xs text-on-surface-variant">
-                              {liveWiki.guidelines.map((g, i) => (
-                                <li key={i}>{g}</li>
-                              ))}
-                            </ol>
-                          </div>
-                          <div className="rounded-xl border border-brand-sky/50 bg-accent-cyan-soft/40 p-3.5 space-y-1.5">
-                            <span className="text-[11px] font-bold uppercase text-primary block">
-                              Proposed Edit
-                            </span>
-                            <ol className="list-decimal pl-4 space-y-1 text-xs text-on-surface">
-                              {wp.proposedGuidelines.map((g, i) => (
-                                <li key={i}>{g}</li>
-                              ))}
-                            </ol>
-                          </div>
-                        </div>
-
-                        {wp.status === 'pending' && (
-                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant">
-                            <input
-                              type="text"
-                              value={noteVal}
-                              onChange={(e) =>
-                                setWikiNotes((p) => ({ ...p, [wp.id]: e.target.value }))
-                              }
-                              placeholder="Optional note..."
-                              className="flex-1 min-w-[200px] rounded-lg border border-outline-variant bg-surface px-3 py-1.5 text-xs"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => reviewWikiProposal(wp.id, 'rejected', noteVal)}
-                              className="px-3 py-1.5 rounded-lg border border-error text-error text-xs font-semibold"
-                            >
-                              Reject
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => reviewWikiProposal(wp.id, 'approved', noteVal)}
-                              className="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold"
-                            >
-                              Approve as Live Revision
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </div>
           )}
 
@@ -1723,6 +1718,9 @@ export default function LeadModule() {
               )}
             </div>
           )}
+
+          {/* SCREEN 3G: GLOBAL WIKI */}
+          {leadPage === 'wiki' && <GlobalWikiSection currentActor={leadActor} />}
         </main>
       </div>
 
@@ -1970,7 +1968,7 @@ export default function LeadModule() {
             { id: 'dashboard', label: 'Home', icon: 'dashboard' },
             { id: 'tasks', label: 'Tasks', icon: 'assignment_turned_in' },
             { id: 'meetups', label: 'Meetups', icon: 'event_note' },
-            { id: 'progress', label: 'Team', icon: 'monitoring' },
+            { id: 'wiki', label: 'Wiki', icon: 'menu_book' },
           ].map((item) => (
             <button
               key={item.id}
@@ -1979,8 +1977,9 @@ export default function LeadModule() {
                 setLeadPage(item.id);
                 setSelectedTaskId(null);
               }}
+              style={leadPage === item.id ? { color: leadTheme.primary } : undefined}
               className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-                leadPage === item.id ? 'text-primary' : 'text-on-surface-variant'
+                leadPage === item.id ? '' : 'text-on-surface-variant'
               }`}
             >
               <MaterialIcon
@@ -1994,9 +1993,14 @@ export default function LeadModule() {
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
+            style={
+              leadPage === 'jobs' || leadPage === 'skills' || leadPage === 'progress'
+                ? { color: leadTheme.primary }
+                : undefined
+            }
             className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold ${
-              leadPage === 'jobs' || leadPage === 'skills'
-                ? 'text-primary'
+              leadPage === 'jobs' || leadPage === 'skills' || leadPage === 'progress'
+                ? ''
                 : 'text-on-surface-variant'
             }`}
           >

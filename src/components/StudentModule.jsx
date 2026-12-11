@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { getTeamTheme } from '../data/teamThemes';
+import GlobalWikiSection from './GlobalWikiSection';
 import { GroupCalendar, MaterialIcon, ModalWrapper, PwaBar } from './SharedUI';
 
 function ProgressRing({ percent }) {
@@ -115,7 +117,6 @@ export default function StudentModule() {
     submitTalkRequest,
     toggleTalkVote,
     rateCompletedTalk,
-    submitWikiProposal,
     signOut,
     showToast,
     isOnline,
@@ -148,8 +149,14 @@ export default function StudentModule() {
   const [talkSpeaker, setTalkSpeaker] = useState('');
   const [talkReason, setTalkReason] = useState('');
   const [ratingDrafts, setRatingDrafts] = useState({});
-  const [wikiSummary, setWikiSummary] = useState('');
-  const [wikiContent, setWikiContent] = useState('');
+
+  const activeTheme = getTeamTheme(activeGroup);
+  const studentActor = {
+    id: currentStudent?.id || 'student',
+    name: currentStudent?.name || 'Student',
+    email: currentStudent?.email || '',
+    role: 'Student',
+  };
 
   const unreadCount = data.notifications.filter((n) => !n.read).length;
 
@@ -291,7 +298,10 @@ export default function StudentModule() {
     <div className="flex flex-col h-full bg-surface-bright border-r border-outline-variant">
       <div className="p-4 border-b border-outline-variant flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <span className="h-9 w-9 rounded-xl bg-primary text-brand-sky flex items-center justify-center">
+          <span
+            className="h-9 w-9 rounded-xl text-white flex items-center justify-center"
+            style={{ backgroundColor: activeGroup ? activeTheme.primary : '#0B193C' }}
+          >
             <MaterialIcon name="track_changes" className="text-[20px]" />
           </span>
           <div>
@@ -299,7 +309,14 @@ export default function StudentModule() {
               <span className="font-display font-bold text-sm text-on-surface">
                 g2r2 folks
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent-cyan-soft text-primary">
+              <span
+                className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                style={
+                  activeGroup
+                    ? { backgroundColor: activeTheme.soft, color: activeTheme.text }
+                    : undefined
+                }
+              >
                 Student
               </span>
             </div>
@@ -317,11 +334,23 @@ export default function StudentModule() {
 
       <div className="p-3 flex-1 space-y-1.5">
         {activeGroup && (
-          <div className="px-3 py-2 mb-2 rounded-lg bg-accent-cyan-soft/70 border border-brand-sky/30">
-            <span className="text-[10px] uppercase tracking-wider font-semibold text-tertiary block">
-              Active Group
+          <div
+            className="px-3 py-2 mb-2 rounded-lg border"
+            style={{
+              backgroundColor: activeTheme.soft,
+              borderColor: activeTheme.border,
+            }}
+          >
+            <span
+              className="text-[10px] uppercase tracking-wider font-semibold block"
+              style={{ color: activeTheme.primary }}
+            >
+              Active Group · {activeTheme.name}
             </span>
-            <span className="text-xs font-semibold text-primary truncate block">
+            <span
+              className="text-xs font-semibold truncate block"
+              style={{ color: activeTheme.text }}
+            >
               Active: {activeGroup.name}
             </span>
           </div>
@@ -333,9 +362,16 @@ export default function StudentModule() {
             clearGroupToOverview(false);
             setMobileNavOpen(false);
           }}
+          style={
+            studentPage === 'overview' && activeGroup
+              ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' }
+              : undefined
+          }
           className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
             studentPage === 'overview'
-              ? 'bg-primary text-on-primary shadow-sm'
+              ? activeGroup
+                ? 'shadow-sm'
+                : 'bg-primary text-on-primary shadow-sm'
               : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
           }`}
         >
@@ -355,9 +391,14 @@ export default function StudentModule() {
                 setStudentPage('tasks');
                 setMobileNavOpen(false);
               }}
+              style={
+                studentPage === 'tasks'
+                  ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' }
+                  : undefined
+              }
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
                 studentPage === 'tasks'
-                  ? 'bg-primary text-on-primary shadow-sm'
+                  ? 'shadow-sm'
                   : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
               }`}
             >
@@ -371,9 +412,14 @@ export default function StudentModule() {
                 setStudentPage('hub');
                 setMobileNavOpen(false);
               }}
+              style={
+                studentPage === 'hub'
+                  ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' }
+                  : undefined
+              }
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
                 studentPage === 'hub'
-                  ? 'bg-primary text-on-primary shadow-sm'
+                  ? 'shadow-sm'
                   : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
               }`}
             >
@@ -382,11 +428,37 @@ export default function StudentModule() {
             </button>
           </>
         )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setStudentPage('wiki');
+            setMobileNavOpen(false);
+          }}
+          style={
+            studentPage === 'wiki' && activeGroup
+              ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' }
+              : undefined
+          }
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
+            studentPage === 'wiki'
+              ? activeGroup
+                ? 'shadow-sm'
+                : 'bg-primary text-on-primary shadow-sm'
+              : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+          }`}
+        >
+          <MaterialIcon name="menu_book" className="text-[19px]" />
+          Wiki
+        </button>
       </div>
 
       <div className="p-3 border-t border-outline-variant space-y-2.5">
         <div className="flex items-center gap-2.5 px-2 py-1.5">
-          <div className="h-9 w-9 rounded-full bg-primary-container text-white text-xs font-bold flex items-center justify-center shrink-0">
+          <div
+            className="h-9 w-9 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
+            style={{ backgroundColor: activeGroup ? activeTheme.primary : '#0B193C' }}
+          >
             {currentStudent?.initials}
           </div>
           <div className="min-w-0">
@@ -582,28 +654,39 @@ export default function StudentModule() {
                       (t) => t.groupId === group.id && t.status === 'Pending'
                     ).length;
 
+                    const theme = getTeamTheme(group);
                     return (
                       <button
                         key={group.id}
                         type="button"
                         onClick={() => selectGroup(group.id, 'tasks')}
-                        className="text-left rounded-2xl bg-surface-bright border border-outline-variant p-5 shadow-subtle hover:border-primary/40 hover:shadow-md transition group flex flex-col justify-between gap-4"
+                        className="text-left rounded-2xl bg-surface-bright border border-outline-variant p-5 shadow-subtle hover:shadow-md transition group flex flex-col justify-between gap-4 relative overflow-hidden"
                       >
-                        <div className="flex items-start justify-between gap-3">
+                        <div
+                          className="h-1.5 w-full absolute top-0 left-0"
+                          style={{ backgroundColor: theme.primary }}
+                        />
+                        <div className="flex items-start justify-between gap-3 pt-1">
                           <div className="flex items-start gap-3">
-                            <span className="h-11 w-11 rounded-xl bg-accent-cyan-soft text-primary flex items-center justify-center shrink-0">
+                            <span
+                              className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0"
+                              style={{ backgroundColor: theme.soft, color: theme.primary }}
+                            >
                               <MaterialIcon name={group.icon} className="text-[22px]" />
                             </span>
                             <div>
-                              <h2 className="font-headline text-lg font-bold text-on-surface group-hover:text-primary">
+                              <h2 className="font-headline text-lg font-bold text-on-surface">
                                 {group.name}
                               </h2>
-                              <div className="flex items-center gap-2 mt-1">
+                              <div className="flex flex-wrap items-center gap-2 mt-1">
                                 <span className="text-xs text-on-surface-variant tabular-nums">
                                   {memberCount} members
                                 </span>
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface-container-low text-on-surface-variant">
-                                  Member
+                                <span
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                  style={{ backgroundColor: theme.soft, color: theme.text }}
+                                >
+                                  {theme.name}
                                 </span>
                               </div>
                             </div>
@@ -673,7 +756,8 @@ export default function StudentModule() {
           )}
 
           {/* UNAUTHORIZED GROUP GUARD */}
-          {studentPage !== 'overview' && (!activeGroup || !hasAccessToActiveGroup) && (
+          {(studentPage === 'tasks' || studentPage === 'hub') &&
+            (!activeGroup || !hasAccessToActiveGroup) && (
             <div className="rounded-2xl bg-surface-bright border border-outline-variant p-10 text-center max-w-md mx-auto my-8">
               <div className="h-14 w-14 rounded-2xl bg-error-container text-on-error-container mx-auto flex items-center justify-center mb-4">
                 <MaterialIcon name="lock" className="text-[28px]" />
@@ -718,7 +802,8 @@ export default function StudentModule() {
                 <button
                   type="button"
                   onClick={() => setShowcaseOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container transition shadow-subtle"
+                  style={{ backgroundColor: activeTheme.primary, color: '#FFFFFF' }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold hover:opacity-90 transition shadow-subtle"
                 >
                   <MaterialIcon name="rocket_launch" className="text-[18px]" />
                   Showcase
@@ -1126,12 +1211,11 @@ export default function StudentModule() {
                   </p>
                 </div>
 
-                {/* 3 Tabs */}
+                {/* 2 Tabs */}
                 <div className="inline-flex flex-wrap max-w-full rounded-xl bg-surface-container-low p-1 border border-outline-variant gap-1">
                   {[
                     { id: 'meetups', label: 'Meetups', icon: 'calendar_month' },
                     { id: 'talks', label: 'Talk Requests', icon: 'campaign' },
-                    { id: 'wiki', label: 'Wiki', icon: 'menu_book' },
                   ].map((tab) => (
                     <button
                       key={tab.id}
@@ -1518,121 +1602,11 @@ export default function StudentModule() {
                   </div>
                 </div>
               )}
-
-              {/* TAB 3: WIKI */}
-              {studentHubTab === 'wiki' && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  <div className="lg:col-span-6 space-y-5">
-                    <div className="rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="font-headline text-base font-bold text-on-surface">
-                          Live Group Wiki
-                        </h2>
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-accent-cyan-soft text-primary">
-                          {liveWiki.revision}
-                        </span>
-                      </div>
-                      <p className="text-xs text-on-surface-variant">
-                        Updated by {liveWiki.updatedBy}
-                      </p>
-                      <ol className="list-decimal pl-5 space-y-2 text-sm text-on-surface">
-                        {liveWiki.guidelines.map((line, i) => (
-                          <li key={i}>{line}</li>
-                        ))}
-                      </ol>
-                    </div>
-
-                    <div className="rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3">
-                      <h3 className="font-headline text-base font-bold text-on-surface">
-                        Wiki Proposals
-                      </h3>
-                      {groupWikiProposals.map((wp) => (
-                        <div
-                          key={wp.id}
-                          className="rounded-xl border border-outline-variant bg-surface p-3.5 space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-on-surface">
-                              {wp.summary}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
-                                wp.status === 'approved'
-                                  ? 'bg-success-container text-on-success-container'
-                                  : wp.status === 'rejected'
-                                  ? 'bg-error-container text-on-error-container'
-                                  : 'bg-warning-container text-on-warning-container'
-                              }`}
-                            >
-                              {wp.status}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-outline">
-                            By {wp.authorName} · base {wp.baseRevision}
-                          </p>
-                          {wp.leadNote && (
-                            <p className="text-xs text-on-surface-variant">
-                              Lead note: {wp.leadNote}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!wikiSummary.trim() || !wikiContent.trim()) return;
-                      submitWikiProposal({
-                        summary: wikiSummary,
-                        contentText: wikiContent,
-                      });
-                      setWikiSummary('');
-                      setWikiContent('');
-                    }}
-                    className="lg:col-span-6 rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3.5 h-fit"
-                  >
-                    <h2 className="font-headline text-base font-bold text-on-surface">
-                      Propose a Wiki Edit
-                    </h2>
-                    <div>
-                      <label className="block text-xs font-semibold text-on-surface mb-1">
-                        Summary of Change *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={wikiSummary}
-                        onChange={(e) => setWikiSummary(e.target.value)}
-                        placeholder="e.g., Add accessibility check to PR guidelines"
-                        className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-on-surface mb-1">
-                        Proposed Wiki Content * (one guideline per line)
-                      </label>
-                      <textarea
-                        rows={7}
-                        required
-                        value={wikiContent}
-                        onChange={(e) => setWikiContent(e.target.value)}
-                        placeholder={liveWiki.guidelines.join('\n')}
-                        className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      className="w-full rounded-lg bg-primary text-on-primary py-2.5 text-sm font-semibold hover:bg-primary-container transition"
-                    >
-                      Submit Wiki Proposal
-                    </button>
-                  </form>
-                </div>
-              )}
             </div>
           )}
+
+          {/* SCREEN 2D: GLOBAL WIKI */}
+          {studentPage === 'wiki' && <GlobalWikiSection currentActor={studentActor} />}
         </main>
       </div>
 
@@ -1848,15 +1822,22 @@ export default function StudentModule() {
       >
         <div
           className={`grid ${
-            activeGroup ? 'grid-cols-4' : 'grid-cols-2'
+            activeGroup ? 'grid-cols-5' : 'grid-cols-3'
           } max-w-lg mx-auto`}
         >
           <button
             type="button"
             onClick={() => clearGroupToOverview(false)}
+            style={
+              studentPage === 'overview' && activeGroup
+                ? { color: activeTheme.primary }
+                : undefined
+            }
             className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
               studentPage === 'overview'
-                ? 'text-primary'
+                ? activeGroup
+                  ? ''
+                  : 'text-primary'
                 : 'text-on-surface-variant'
             }`}
           >
@@ -1873,10 +1854,11 @@ export default function StudentModule() {
               <button
                 type="button"
                 onClick={() => setStudentPage('tasks')}
+                style={
+                  studentPage === 'tasks' ? { color: activeTheme.primary } : undefined
+                }
                 className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-                  studentPage === 'tasks'
-                    ? 'text-primary'
-                    : 'text-on-surface-variant'
+                  studentPage === 'tasks' ? '' : 'text-on-surface-variant'
                 }`}
               >
                 <MaterialIcon
@@ -1884,16 +1866,17 @@ export default function StudentModule() {
                   filled={studentPage === 'tasks'}
                   className="text-[20px]"
                 />
-                <span>My Tasks</span>
+                <span>Tasks</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setStudentPage('hub')}
+                style={
+                  studentPage === 'hub' ? { color: activeTheme.primary } : undefined
+                }
                 className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-                  studentPage === 'hub'
-                    ? 'text-primary'
-                    : 'text-on-surface-variant'
+                  studentPage === 'hub' ? '' : 'text-on-surface-variant'
                 }`}
               >
                 <MaterialIcon
@@ -1901,10 +1884,34 @@ export default function StudentModule() {
                   filled={studentPage === 'hub'}
                   className="text-[20px]"
                 />
-                <span>Group Hub</span>
+                <span>Hub</span>
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => setStudentPage('wiki')}
+            style={
+              studentPage === 'wiki' && activeGroup
+                ? { color: activeTheme.primary }
+                : undefined
+            }
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+              studentPage === 'wiki'
+                ? activeGroup
+                  ? ''
+                  : 'text-primary'
+                : 'text-on-surface-variant'
+            }`}
+          >
+            <MaterialIcon
+              name="menu_book"
+              filled={studentPage === 'wiki'}
+              className="text-[20px]"
+            />
+            <span>Wiki</span>
+          </button>
 
           <button
             type="button"

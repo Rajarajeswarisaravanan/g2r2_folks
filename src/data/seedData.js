@@ -11,11 +11,14 @@ export const ADMIN_ACCOUNTS = [
 export const ALL_TEAM_CATALOG = [
   {
     id: 'team-ai-ml',
+    teamCode: 'TEAM-AI01',
     name: 'AI & Applied ML',
-    leadId: 'lead-aarav',
+    leadId: 'stu-aarav-lead',
+    leadDno: 'DNO-2026-101',
     leadName: 'Aarav Mehta',
     leadEmail: 'aarav.mehta@g2r2.edu',
     temporaryPassword: 'lead123',
+    themeColor: 'cobalt',
     description:
       'Build LLM workflows, prompt evaluation harnesses, and applied RAG prototypes.',
     icon: 'psychology',
@@ -24,11 +27,14 @@ export const ALL_TEAM_CATALOG = [
   },
   {
     id: 'team-web-studio',
+    teamCode: 'TEAM-WB02',
     name: 'Full-Stack Web Studio',
-    leadId: 'lead-sneha',
+    leadId: 'stu-sneha-lead',
+    leadDno: 'DNO-2026-102',
     leadName: 'Sneha Iyer',
     leadEmail: 'sneha.iyer@g2r2.edu',
     temporaryPassword: 'lead123',
+    themeColor: 'sunset',
     description:
       'Ship responsive React PWAs, real-time dashboards, and accessible web products.',
     icon: 'code',
@@ -40,6 +46,7 @@ export const ALL_TEAM_CATALOG = [
 export const INITIAL_STUDENTS = [
   {
     id: 'stu-riya',
+    dno: '24UCS101',
     name: 'Riya Patel',
     initials: 'RP',
     email: 'riya.patel@g2r2.edu',
@@ -50,6 +57,7 @@ export const INITIAL_STUDENTS = [
   },
   {
     id: 'stu-karthik',
+    dno: '24UCS102',
     name: 'Karthik Nair',
     initials: 'KN',
     email: 'karthik.nair@g2r2.edu',
@@ -60,6 +68,7 @@ export const INITIAL_STUDENTS = [
   },
   {
     id: 'stu-dev',
+    dno: '24UCS103',
     name: 'Dev Sharma',
     initials: 'DS',
     email: 'dev.sharma@g2r2.edu',
@@ -70,6 +79,7 @@ export const INITIAL_STUDENTS = [
   },
   {
     id: 'stu-ananya',
+    dno: '24UCS104',
     name: 'Ananya Rao',
     initials: 'AR',
     email: 'ananya.rao@g2r2.edu',
@@ -454,6 +464,41 @@ export const INITIAL_WIKIS = {
 };
 
 export const INITIAL_WIKI_PROPOSALS = [];
+
+export const INITIAL_WIKI_POSTS = [
+  {
+    id: 'wikipost-git-workflow',
+    title: 'Cohort Git & Deployment Checklist',
+    category: 'Engineering',
+    content:
+      '1. Always pull latest main before pushing new changes.\n2. Keep secrets in .env.local and never commit credentials.\n3. Verify npm run build passes before submitting task evidence.',
+    authorId: 'lead-aarav',
+    authorName: 'Aarav Mehta',
+    authorEmail: 'aarav.mehta@g2r2.edu',
+    authorRole: 'Team Lead',
+    attachment: null,
+    createdAt: '2026-12-06',
+    updatedAt: '2026-12-06',
+    lastEditedBy: null,
+  },
+  {
+    id: 'wikipost-demo-etiquette',
+    title: 'Weekly Demo & Evidence Submission Guide',
+    category: 'Guidelines',
+    content:
+      '1. Include a working GitHub repository or live demo link for every build.\n2. Write a concise 1–2 line summary explaining what you built and tested.\n3. Check mobile responsiveness at 360px viewport width before sharing.',
+    authorId: 'lead-sneha',
+    authorName: 'Sneha Iyer',
+    authorEmail: 'sneha.iyer@g2r2.edu',
+    authorRole: 'Team Lead',
+    attachment: null,
+    createdAt: '2026-12-08',
+    updatedAt: '2026-12-08',
+    lastEditedBy: null,
+  },
+];
+
+export const INITIAL_WIKI_EDIT_REQUESTS = [];
 
 export const INITIAL_NOTIFICATIONS = [
   {
