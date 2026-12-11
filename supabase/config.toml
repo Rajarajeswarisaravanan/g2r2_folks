@@ -1,0 +1,2 @@
+[functions.create-team-lead]
+verify_jwt = false

@@ -511,6 +511,9 @@ export function AppProvider({ children }) {
       setProfile(null);
       setMemberships([]);
       setAllProfiles([]);
+      setAuthRole(null);
+      setCurrentStudentId(null);
+      setLeadGroupId(null);
       return { user: null, profile: null, groups: groupsRows || [], memberships: [], profiles: [] };
     }
 
@@ -1660,7 +1663,16 @@ export function AppProvider({ children }) {
       });
 
       if (fnErr || fnData?.error) {
-        const msg = fnData?.error || fnErr?.message || 'Failed to invoke create-team-lead function.';
+        let msg = fnData?.error || fnErr?.message || 'Failed to invoke create-team-lead function.';
+        if (fnErr?.context) {
+          try {
+            const errJson = await fnErr.context.json();
+            if (errJson?.error) msg = errJson.error;
+            else if (errJson?.message) msg = errJson.message;
+          } catch {
+            // ignore non-JSON body
+          }
+        }
         showToast(msg, 'info');
         return { ok: false, error: msg };
       }
@@ -1738,7 +1750,16 @@ export function AppProvider({ children }) {
           },
         });
         if (fnErr || fnData?.error) {
-          const msg = fnData?.error || fnErr?.message || 'Failed to update Team Lead assignment.';
+          let msg = fnData?.error || fnErr?.message || 'Failed to update Team Lead assignment.';
+          if (fnErr?.context) {
+            try {
+              const errJson = await fnErr.context.json();
+              if (errJson?.error) msg = errJson.error;
+              else if (errJson?.message) msg = errJson.message;
+            } catch {
+              // ignore non-JSON body
+            }
+          }
           showToast(msg, 'info');
           return { ok: false, error: msg };
         }

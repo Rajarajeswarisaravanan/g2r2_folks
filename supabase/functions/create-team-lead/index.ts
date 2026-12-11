@@ -28,10 +28,9 @@ Deno.serve(async (req) => {
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-  const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 
-  if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+  if (!supabaseUrl || !serviceRoleKey) {
     return json(500, { error: 'Supabase Edge Function environment is not configured.' });
   }
 
@@ -40,24 +39,25 @@ Deno.serve(async (req) => {
     return json(401, { error: 'Missing Authorization header.' });
   }
 
-  // 1. Verify caller identity with their JWT
-  const callerClient = createClient(supabaseUrl, supabaseAnonKey, {
-    global: { headers: { Authorization: authHeader } },
-  });
-
-  const {
-    data: { user: caller },
-    error: callerErr,
-  } = await callerClient.auth.getUser();
-
-  if (callerErr || !caller) {
-    return json(401, { error: 'Invalid or expired session token.' });
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (!token) {
+    return json(401, { error: 'Empty Authorization bearer token.' });
   }
 
-  // 2. Service-role client for privileged user creation & role assignment
+  // 1. Service-role client for JWT verification & privileged user creation
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+
+  // 2. Verify caller identity with their JWT
+  const {
+    data: { user: caller },
+    error: callerErr,
+  } = await adminClient.auth.getUser(token);
+
+  if (callerErr || !caller) {
+    return json(401, { error: callerErr?.message || 'Invalid or expired session token.' });
+  }
 
   // 3. Enforce server-side Admin authorization
   const { data: callerProfile, error: profileErr } = await adminClient
