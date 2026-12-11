@@ -45,4 +45,14 @@ function g2r2PwaPlugin() {
 
 export default defineConfig({
   plugins: [react(), g2r2PwaPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          'supabase-vendor': ['@supabase/supabase-js'],
+        },
+      },
+    },
+  },
 });
