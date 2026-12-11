@@ -434,7 +434,11 @@ export default function StudentModule() {
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Mobile / Status Bar */}
-        <header className="sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-outline-variant px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+        <header
+          className={`sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-outline-variant px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 ${
+            canInstall ? '' : 'lg:hidden'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
             <button
               type="button"

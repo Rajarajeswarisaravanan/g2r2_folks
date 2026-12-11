@@ -30,11 +30,12 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
-  // Never cache Vite dev server HMR or source module requests
+  // Never cache Vite dev server HMR, source modules, or byte-range video requests
   if (
     url.pathname.startsWith('/@') ||
     url.pathname.startsWith('/src/') ||
-    url.pathname.startsWith('/node_modules/')
+    url.pathname.startsWith('/node_modules/') ||
+    event.request.headers.has('range')
   ) {
     return;
   }
@@ -78,7 +79,7 @@ self.addEventListener('fetch', (event) => {
       (cached) =>
         cached ||
         fetch(event.request).then((res) => {
-          if (res && res.ok) {
+          if (res && res.status === 200) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
           }

@@ -12,7 +12,8 @@ create table if not exists public.app_state (
 alter table public.app_state enable row level security;
 
 -- Allow anon and authenticated clients to read/write the shared cohort workspace state.
--- For stricter production security, migrate to Supabase Auth and scope policies to authenticated roles.
+-- Each team, student, task, submission, build, job, meetup, talk, wiki, and log is stored
+-- in its own row (e.g. team:..., student:...) so 58+ concurrent users never overwrite each other.
 drop policy if exists "Allow public read of app_state" on public.app_state;
 create policy "Allow public read of app_state"
   on public.app_state
@@ -34,6 +35,13 @@ create policy "Allow public update of app_state"
   to anon, authenticated
   using (true)
   with check (true);
+
+drop policy if exists "Allow public delete of app_state" on public.app_state;
+create policy "Allow public delete of app_state"
+  on public.app_state
+  for delete
+  to anon, authenticated
+  using (true);
 
 -- Enable Realtime updates for app_state idempotently
 do $$

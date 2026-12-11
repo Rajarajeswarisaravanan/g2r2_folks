@@ -250,7 +250,15 @@ export default function AdminModule() {
 
         <button
           type="button"
-          onClick={clearAllData}
+          onClick={() => {
+            if (
+              window.confirm(
+                'Clear all workspace data for the entire cohort? This will reset teams, students, tasks, and submissions in the database.'
+              )
+            ) {
+              clearAllData();
+            }
+          }}
           className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-admin-outline-variant text-[11px] font-semibold text-admin-ink-variant hover:bg-admin-surface-low transition"
         >
           <MaterialIcon name="delete_sweep" className="text-[15px]" />

@@ -14,7 +14,7 @@ export default function AuthModule() {
   } = useApp();
 
   const activeTeams = useMemo(
-    () => data.teams.filter((t) => !t.archived).slice(0, 8),
+    () => data.teams.filter((t) => !t.archived),
     [data.teams]
   );
 
@@ -34,10 +34,13 @@ export default function AuthModule() {
   const [signupEmail, setSignupEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showSignupPass, setShowSignupPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [primaryTeam, setPrimaryTeam] = useState('');
   const [secondaryTeam, setSecondaryTeam] = useState('none');
   const [signupError, setSignupError] = useState('');
   const [signupSuccess, setSignupSuccess] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
 
   const effectivePrimary = activeTeams.some((t) => t.id === primaryTeam)
     ? primaryTeam
@@ -62,18 +65,26 @@ export default function AuthModule() {
     }
   };
 
-  const handleSignIn = (e) => {
+  const handleSignIn = async (e) => {
     e.preventDefault();
+    if (authBusy) return;
     setLoginError('');
-    const result = signInWithCredentials(loginEmail, loginPassword);
-    if (!result.ok) {
-      setLoginError(result.error);
+    setAuthBusy(true);
+    try {
+      const result = await signInWithCredentials(loginEmail, loginPassword);
+      if (!result.ok) {
+        setLoginError(result.error);
+      }
+    } finally {
+      setAuthBusy(false);
     }
   };
 
-  const handleSignup = (e) => {
+  const handleSignup = async (e) => {
     e.preventDefault();
+    if (authBusy) return;
     setSignupError('');
+    setSignupSuccess('');
     if (!fullName.trim()) {
       setSignupError('Please enter your full name.');
       return;
@@ -91,18 +102,23 @@ export default function AuthModule() {
       return;
     }
 
-    setSignupSuccess(
-      'Account created and logged in Admin Registration Logs. Redirecting...'
-    );
-    window.setTimeout(() => {
-      registerStudent({
+    setAuthBusy(true);
+    try {
+      const result = await registerStudent({
         fullName,
         email: signupEmail,
         password,
         primaryTeamId: effectivePrimary || null,
         secondaryTeamId: effectiveSecondary,
       });
-    }, 850);
+      if (!result?.ok) {
+        setSignupError(result?.error || 'Could not create account.');
+        return;
+      }
+      setSignupSuccess('Account created and synced! Redirecting...');
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
   return (
@@ -195,6 +211,23 @@ export default function AuthModule() {
                         <SupabaseStatusBadge status={supabaseSyncStatus} />
                       </div>
 
+                      {supabaseSyncStatus === 'disabled' && (
+                        <div className="rounded-lg bg-warning-container text-on-warning-container border border-amber-300 px-3 py-2 text-xs">
+                          Database sync is inactive (Local Only). Set{' '}
+                          <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
+                          <code className="font-mono">VITE_SUPABASE_PUBLISHABLE_KEY</code>{' '}
+                          and redeploy so accounts and teams sync across devices.
+                        </div>
+                      )}
+
+                      {supabaseSyncStatus === 'error' && (
+                        <div className="rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs">
+                          Could not reach Supabase database. Verify{' '}
+                          <code className="font-mono">supabase/schema.sql</code> was run
+                          and your API key is valid.
+                        </div>
+                      )}
+
                       <div>
                         <label className="block text-xs font-semibold text-on-surface mb-1">
                           Username or Email
@@ -263,9 +296,10 @@ export default function AuthModule() {
 
                       <button
                         type="submit"
-                        className="w-full rounded-lg bg-primary text-on-primary py-2.5 px-4 text-sm font-semibold hover:bg-primary-container transition"
+                        disabled={authBusy}
+                        className="w-full rounded-lg bg-primary text-on-primary py-2.5 px-4 text-sm font-semibold hover:bg-primary-container transition disabled:opacity-60"
                       >
-                        Sign In
+                        {authBusy ? 'Signing in...' : 'Sign In'}
                       </button>
                     </form>
                   ) : (
@@ -331,13 +365,16 @@ export default function AuthModule() {
               <>
                 <div className="rounded-2xl bg-surface-bright border border-outline-variant shadow-subtle p-6 sm:p-8 animate-surface-enter">
                   <form onSubmit={handleSignup} className="space-y-4">
-                    <div>
-                      <h2 className="font-headline text-xl font-bold text-on-surface">
-                        Create Student Account
-                      </h2>
-                      <p className="text-xs text-on-surface-variant mt-1">
-                        Select one mandatory primary team and an optional secondary team.
-                      </p>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h2 className="font-headline text-xl font-bold text-on-surface">
+                          Create Student Account
+                        </h2>
+                        <p className="text-xs text-on-surface-variant mt-1">
+                          Select one mandatory primary team and an optional secondary team.
+                        </p>
+                      </div>
+                      <SupabaseStatusBadge status={supabaseSyncStatus} />
                     </div>
 
                     <div className="space-y-3">
@@ -375,27 +412,53 @@ export default function AuthModule() {
                           <label className="block text-xs font-semibold text-on-surface mb-1">
                             Password
                           </label>
-                          <input
-                            type="password"
-                            required
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Create password"
-                            className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                          />
+                          <div className="relative">
+                            <input
+                              type={showSignupPass ? 'text' : 'password'}
+                              required
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                              placeholder="Create password"
+                              className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowSignupPass((s) => !s)}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+                              aria-label="Toggle password visibility"
+                            >
+                              <MaterialIcon
+                                name={showSignupPass ? 'visibility_off' : 'visibility'}
+                                className="text-[18px]"
+                              />
+                            </button>
+                          </div>
                         </div>
                         <div>
                           <label className="block text-xs font-semibold text-on-surface mb-1">
                             Confirm Password
                           </label>
-                          <input
-                            type="password"
-                            required
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            placeholder="Repeat password"
-                            className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                          />
+                          <div className="relative">
+                            <input
+                              type={showConfirmPass ? 'text' : 'password'}
+                              required
+                              value={confirmPassword}
+                              onChange={(e) => setConfirmPassword(e.target.value)}
+                              placeholder="Repeat password"
+                              className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowConfirmPass((s) => !s)}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+                              aria-label="Toggle confirm password visibility"
+                            >
+                              <MaterialIcon
+                                name={showConfirmPass ? 'visibility_off' : 'visibility'}
+                                className="text-[18px]"
+                              />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -476,10 +539,11 @@ export default function AuthModule() {
 
                     <button
                       type="submit"
-                      className="w-full rounded-lg bg-primary text-on-primary py-2.5 px-4 text-sm font-semibold hover:bg-primary-container transition flex items-center justify-center gap-2"
+                      disabled={authBusy}
+                      className="w-full rounded-lg bg-primary text-on-primary py-2.5 px-4 text-sm font-semibold hover:bg-primary-container transition flex items-center justify-center gap-2 disabled:opacity-60"
                     >
                       <MaterialIcon name="how_to_reg" className="text-[18px]" />
-                      Create Student Account
+                      {authBusy ? 'Saving account...' : 'Create Student Account'}
                     </button>
                   </form>
                 </div>

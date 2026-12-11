@@ -65,31 +65,18 @@ export function ToastBanner({ toast }) {
   );
 }
 
-export function PwaBar({ isOnline, canInstall, onInstall }) {
+export function PwaBar({ canInstall, onInstall }) {
+  if (!canInstall) return null;
   return (
     <div className="flex items-center gap-2">
-      <span
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-          isOnline
-            ? 'bg-success-container text-on-success-container border-teal-200'
-            : 'bg-warning-container text-on-warning-container border-amber-300'
-        }`}
+      <button
+        type="button"
+        onClick={onInstall}
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-accent-cyan-soft text-primary border border-brand-sky/50 hover:bg-brand-sky/25 transition"
       >
-        <span
-          className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-success' : 'bg-warning'}`}
-        />
-        {isOnline ? 'PWA Ready' : 'Offline Mode'}
-      </span>
-      {canInstall && (
-        <button
-          type="button"
-          onClick={onInstall}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-accent-cyan-soft text-primary border border-brand-sky/50 hover:bg-brand-sky/25 transition"
-        >
-          <MaterialIcon name="install_desktop" className="text-[14px]" />
-          Install App
-        </button>
-      )}
+        <MaterialIcon name="install_desktop" className="text-[14px]" />
+        Install App
+      </button>
     </div>
   );
 }

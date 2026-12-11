@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   ADMIN_ACCOUNTS,
@@ -17,7 +17,35 @@ import {
 } from '../data/seedData';
 
 const STORAGE_KEY = 'g2r2_folks_pwa_state_v4';
-const SUPABASE_STATE_ID = 'default_cohort';
+const LEGACY_APP_STATE_ID = 'default_cohort';
+
+const ARRAY_COLLECTIONS = [
+  { key: 'teams', prefix: 'team' },
+  { key: 'students', prefix: 'student' },
+  { key: 'skills', prefix: 'skill' },
+  { key: 'tasks', prefix: 'task' },
+  { key: 'submissions', prefix: 'submission' },
+  { key: 'builds', prefix: 'build' },
+  { key: 'jobs', prefix: 'job' },
+  { key: 'meetups', prefix: 'meetup' },
+  { key: 'talks', prefix: 'talk' },
+  { key: 'wikiProposals', prefix: 'wikiProposal' },
+  { key: 'notifications', prefix: 'notification' },
+  { key: 'registrationLogs', prefix: 'registrationLog' },
+];
+
+const PREFIX_TO_COLLECTION = Object.fromEntries(
+  ARRAY_COLLECTIONS.map((c) => [c.prefix, c.key])
+);
+
+function makeId(prefix) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function getIdTimestamp(id) {
+  const match = String(id || '').match(/-(\d{10,})/);
+  return match ? Number(match[1]) : 0;
+}
 
 function getInitials(name) {
   const parts = String(name || 'U')
@@ -41,6 +69,189 @@ function buildDefaultState() {
     wikiProposals: INITIAL_WIKI_PROPOSALS,
     notifications: INITIAL_NOTIFICATIONS,
     registrationLogs: [],
+  };
+}
+
+function normalizeState(rawState) {
+  const base = buildDefaultState();
+  if (!rawState || typeof rawState !== 'object') return base;
+  const next = { ...base };
+  for (const { key } of ARRAY_COLLECTIONS) {
+    next[key] = Array.isArray(rawState[key]) ? rawState[key] : base[key];
+  }
+  next.wikis =
+    rawState.wikis && typeof rawState.wikis === 'object' && !Array.isArray(rawState.wikis)
+      ? rawState.wikis
+      : base.wikis;
+  return next;
+}
+
+function parseRowKey(rowId) {
+  const idx = String(rowId || '').indexOf(':');
+  if (idx === -1) return null;
+  return {
+    prefix: rowId.slice(0, idx),
+    entityId: rowId.slice(idx + 1),
+  };
+}
+
+function rowsToState(rows) {
+  const legacyRow = rows.find((r) => r.id === LEGACY_APP_STATE_ID);
+  const state = legacyRow?.data && Array.isArray(legacyRow.data.teams)
+    ? normalizeState(legacyRow.data)
+    : buildDefaultState();
+
+  const maps = {};
+  for (const { key } of ARRAY_COLLECTIONS) {
+    const map = new Map();
+    for (const item of state[key]) {
+      if (item?.id) map.set(item.id, item);
+    }
+    maps[key] = map;
+  }
+  const wikisMap = { ...(state.wikis || {}) };
+
+  for (const row of rows) {
+    if (!row || row.id === LEGACY_APP_STATE_ID) continue;
+    const parsed = parseRowKey(row.id);
+    if (!parsed) continue;
+    const { prefix, entityId } = parsed;
+    const payload = row.data;
+
+    if (prefix === 'wiki') {
+      if (payload?.deleted) {
+        delete wikisMap[entityId];
+      } else if (payload?.item) {
+        wikisMap[entityId] = payload.item;
+      }
+      continue;
+    }
+
+    const colKey = PREFIX_TO_COLLECTION[prefix];
+    if (!colKey) continue;
+    const map = maps[colKey];
+    if (payload?.deleted) {
+      map.delete(entityId);
+    } else if (payload?.item && payload.item.id) {
+      map.set(payload.item.id, payload.item);
+    }
+  }
+
+  const rebuilt = { wikis: wikisMap };
+  for (const { key } of ARRAY_COLLECTIONS) {
+    rebuilt[key] = Array.from(maps[key].values()).sort(
+      (a, b) => getIdTimestamp(b.id) - getIdTimestamp(a.id)
+    );
+  }
+  return rebuilt;
+}
+
+function computeChangedRows(prevData, nextData) {
+  const rows = [];
+  const nowIso = new Date().toISOString();
+  const prev = normalizeState(prevData);
+  const next = normalizeState(nextData);
+
+  for (const { key, prefix } of ARRAY_COLLECTIONS) {
+    const prevMap = new Map((prev[key] || []).map((item) => [item.id, item]));
+    const nextMap = new Map((next[key] || []).map((item) => [item.id, item]));
+
+    for (const [id, item] of nextMap.entries()) {
+      const prevItem = prevMap.get(id);
+      if (!prevItem || JSON.stringify(prevItem) !== JSON.stringify(item)) {
+        rows.push({
+          id: `${prefix}:${id}`,
+          data: { kind: prefix, item },
+          updated_at: nowIso,
+        });
+      }
+    }
+
+    for (const [id, prevItem] of prevMap.entries()) {
+      if (!nextMap.has(id)) {
+        rows.push({
+          id: `${prefix}:${id}`,
+          data: { kind: prefix, deleted: true, item: prevItem },
+          updated_at: nowIso,
+        });
+      }
+    }
+  }
+
+  const prevWikis = prev.wikis || {};
+  const nextWikis = next.wikis || {};
+  for (const groupId of Object.keys(nextWikis)) {
+    if (
+      !prevWikis[groupId] ||
+      JSON.stringify(prevWikis[groupId]) !== JSON.stringify(nextWikis[groupId])
+    ) {
+      rows.push({
+        id: `wiki:${groupId}`,
+        data: { kind: 'wiki', groupId, item: nextWikis[groupId] },
+        updated_at: nowIso,
+      });
+    }
+  }
+  for (const groupId of Object.keys(prevWikis)) {
+    if (!nextWikis[groupId]) {
+      rows.push({
+        id: `wiki:${groupId}`,
+        data: { kind: 'wiki', groupId, deleted: true },
+        updated_at: nowIso,
+      });
+    }
+  }
+
+  return rows;
+}
+
+function applyRowToState(prevState, row, eventType = 'UPSERT') {
+  if (!row || !row.id) return prevState;
+  if (row.id === LEGACY_APP_STATE_ID) {
+    if (row.data && Array.isArray(row.data.teams)) {
+      return normalizeState(row.data);
+    }
+    return prevState;
+  }
+
+  const parsed = parseRowKey(row.id);
+  if (!parsed) return prevState;
+  const { prefix, entityId } = parsed;
+  const payload = row.data;
+  const isDeleted = eventType === 'DELETE' || Boolean(payload?.deleted);
+
+  if (prefix === 'wiki') {
+    const nextWikis = { ...(prevState.wikis || {}) };
+    if (isDeleted) {
+      delete nextWikis[entityId];
+    } else if (payload?.item) {
+      nextWikis[entityId] = payload.item;
+    }
+    return { ...prevState, wikis: nextWikis };
+  }
+
+  const colKey = PREFIX_TO_COLLECTION[prefix];
+  if (!colKey) return prevState;
+  const list = prevState[colKey] || [];
+
+  if (isDeleted) {
+    return {
+      ...prevState,
+      [colKey]: list.filter((item) => item.id !== entityId),
+    };
+  }
+
+  if (!payload?.item?.id) return prevState;
+  const exists = list.some((item) => item.id === payload.item.id);
+  const nextList = exists
+    ? list.map((item) => (item.id === payload.item.id ? payload.item : item))
+    : [payload.item, ...list].sort(
+        (a, b) => getIdTimestamp(b.id) - getIdTimestamp(a.id)
+      );
+
+  return {
+    ...prevState,
+    [colKey]: nextList,
   };
 }
 
@@ -71,7 +282,7 @@ function loadState() {
     if (!raw) return buildDefaultState();
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.teams)) return buildDefaultState();
-    return parsed;
+    return normalizeState(parsed);
   } catch {
     return buildDefaultState();
   }
@@ -90,7 +301,8 @@ export function AppProvider({ children }) {
   });
   const [currentStudentId, setCurrentStudentId] = useState(() => {
     try {
-      return localStorage.getItem('g2r2_student_id') || null;
+      const val = localStorage.getItem('g2r2_student_id');
+      return val && val !== 'null' ? val : null;
     } catch {
       return null;
     }
@@ -107,7 +319,14 @@ export function AppProvider({ children }) {
   const [studentHubTab, setStudentHubTab] = useState('meetups');
   const [redirectNotice, setRedirectNotice] = useState(false);
 
-  const [leadGroupId, setLeadGroupId] = useState(null);
+  const [leadGroupId, setLeadGroupId] = useState(() => {
+    try {
+      const val = localStorage.getItem('g2r2_lead_group');
+      return val && val !== 'null' ? val : null;
+    } catch {
+      return null;
+    }
+  });
   const [leadPage, setLeadPage] = useState('dashboard');
   const [leadMeetupsTab, setLeadMeetupsTab] = useState('meetups');
 
@@ -115,13 +334,18 @@ export function AppProvider({ children }) {
   const [adminHubTab, setAdminHubTab] = useState('calendar');
 
   const [toast, setToast] = useState(null);
+  const [loginSplash, setLoginSplash] = useState(null);
   const [supabaseSyncStatus, setSupabaseSyncStatus] = useState(
     isSupabaseConfigured ? 'syncing' : 'disabled'
   );
+
   const hasLoadedRemoteRef = useRef(false);
-  const skipNextRemoteSyncRef = useRef(false);
   const latestDataRef = useRef(data);
-  latestDataRef.current = data;
+  const prevSnapshotRef = useRef(data);
+  const pendingRowsRef = useRef(new Map());
+  const flushTimerRef = useRef(null);
+  const hydratePromiseRef = useRef(null);
+  const inFlightIdsRef = useRef(new Set());
 
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -129,6 +353,7 @@ export function AppProvider({ children }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
 
   useEffect(() => {
+    latestDataRef.current = data;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
@@ -136,45 +361,132 @@ export function AppProvider({ children }) {
     }
   }, [data]);
 
-  // Initial load + Realtime subscription from Supabase
+  const flushPendingRows = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return { ok: true };
+    if (flushTimerRef.current) {
+      window.clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+
+    const entries = Array.from(pendingRowsRef.current.entries());
+    if (entries.length === 0) {
+      setSupabaseSyncStatus('synced');
+      return { ok: true };
+    }
+
+    const batch = entries.map(([, row]) => row);
+    const batchIds = entries.map(([id]) => id);
+    batchIds.forEach((id) => {
+      pendingRowsRef.current.delete(id);
+      inFlightIdsRef.current.add(id);
+    });
+
+    setSupabaseSyncStatus('syncing');
+    const { error } = await supabase.from('app_state').upsert(batch, {
+      onConflict: 'id',
+    });
+
+    batchIds.forEach((id) => inFlightIdsRef.current.delete(id));
+
+    if (error) {
+      console.error('Supabase sync failed:', error.message);
+      // Re-queue failed rows unless newer local edits superseded them
+      entries.forEach(([id, row]) => {
+        if (!pendingRowsRef.current.has(id)) {
+          pendingRowsRef.current.set(id, row);
+        }
+      });
+      setSupabaseSyncStatus('error');
+      return { ok: false, error: error.message };
+    }
+
+    if (pendingRowsRef.current.size > 0) {
+      return flushPendingRows();
+    }
+
+    setSupabaseSyncStatus('synced');
+    return { ok: true };
+  }, []);
+
+  const applyLocalChange = useCallback(
+    (updater, { immediate = false } = {}) => {
+      const prev = latestDataRef.current;
+      const next = normalizeState(typeof updater === 'function' ? updater(prev) : updater);
+      const changedRows = computeChangedRows(prevSnapshotRef.current, next);
+
+      latestDataRef.current = next;
+      prevSnapshotRef.current = next;
+      setData(next);
+
+      if (changedRows.length > 0 && isSupabaseConfigured && supabase) {
+        changedRows.forEach((row) => pendingRowsRef.current.set(row.id, row));
+        setSupabaseSyncStatus('syncing');
+
+        if (hasLoadedRemoteRef.current) {
+          if (immediate) {
+            return flushPendingRows();
+          }
+          if (flushTimerRef.current) {
+            window.clearTimeout(flushTimerRef.current);
+          }
+          flushTimerRef.current = window.setTimeout(() => {
+            flushPendingRows();
+          }, 80);
+        }
+      }
+
+      return Promise.resolve({ ok: true });
+    },
+    [flushPendingRows]
+  );
+
+  const hydrateFromSupabase = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!isSupabaseConfigured || !supabase) return latestDataRef.current;
+
+      const task = (async () => {
+        if (!silent) setSupabaseSyncStatus('syncing');
+        const { data: rows, error } = await supabase
+          .from('app_state')
+          .select('id, data, updated_at');
+
+        if (error) {
+          console.error('Supabase fetch failed:', error.message);
+          setSupabaseSyncStatus('error');
+          hasLoadedRemoteRef.current = true;
+          return latestDataRef.current;
+        }
+
+        let merged = rowsToState(rows || []);
+
+        // Overlay any un-flushed local mutations so early offline/pre-load edits aren't lost
+        for (const [, pendingRow] of pendingRowsRef.current.entries()) {
+          merged = applyRowToState(merged, pendingRow, 'UPSERT');
+        }
+
+        latestDataRef.current = merged;
+        prevSnapshotRef.current = merged;
+        setData(merged);
+        hasLoadedRemoteRef.current = true;
+
+        if (pendingRowsRef.current.size > 0) {
+          await flushPendingRows();
+        } else {
+          setSupabaseSyncStatus('synced');
+        }
+
+        return merged;
+      })();
+
+      hydratePromiseRef.current = task;
+      return task;
+    },
+    [flushPendingRows]
+  );
+
+  // Initial load + Realtime subscription + foreground refresh from Supabase
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return undefined;
-
-    let cancelled = false;
-
-    async function hydrateFromSupabase() {
-      setSupabaseSyncStatus('syncing');
-      const { data: row, error } = await supabase
-        .from('app_state')
-        .select('data')
-        .eq('id', SUPABASE_STATE_ID)
-        .maybeSingle();
-
-      if (cancelled) return;
-
-      if (error) {
-        console.error('Supabase initial fetch failed:', error.message);
-        setSupabaseSyncStatus('error');
-        hasLoadedRemoteRef.current = true;
-        return;
-      }
-
-      if (row?.data && Array.isArray(row.data.teams)) {
-        skipNextRemoteSyncRef.current = true;
-        setData(row.data);
-        setSupabaseSyncStatus('synced');
-      } else {
-        // Seed Supabase with current local state if no remote row exists yet
-        const { error: seedError } = await supabase.from('app_state').upsert({
-          id: SUPABASE_STATE_ID,
-          data: latestDataRef.current,
-          updated_at: new Date().toISOString(),
-        });
-        setSupabaseSyncStatus(seedError ? 'error' : 'synced');
-      }
-
-      hasLoadedRemoteRef.current = true;
-    }
 
     hydrateFromSupabase();
 
@@ -186,51 +498,49 @@ export function AppProvider({ children }) {
           event: '*',
           schema: 'public',
           table: 'app_state',
-          filter: `id=eq.${SUPABASE_STATE_ID}`,
         },
         (payload) => {
-          const next = payload.new?.data;
-          if (next && Array.isArray(next.teams)) {
-            skipNextRemoteSyncRef.current = true;
-            setData(next);
-            setSupabaseSyncStatus('synced');
+          const row = payload.eventType === 'DELETE' ? payload.old : payload.new;
+          if (!row?.id) return;
+          if (pendingRowsRef.current.has(row.id) || inFlightIdsRef.current.has(row.id)) {
+            return;
           }
+          const next = applyRowToState(latestDataRef.current, row, payload.eventType);
+          latestDataRef.current = next;
+          prevSnapshotRef.current = next;
+          setData(next);
+          setSupabaseSyncStatus('synced');
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          hydrateFromSupabase({ silent: true });
+        }
+      });
+
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        hydrateFromSupabase({ silent: true });
+      }
+    };
+    const onOnlineRefresh = () => {
+      hydrateFromSupabase({ silent: true });
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    window.addEventListener('focus', onVisibilityOrFocus);
+    window.addEventListener('online', onOnlineRefresh);
 
     return () => {
-      cancelled = true;
+      if (flushTimerRef.current) {
+        window.clearTimeout(flushTimerRef.current);
+      }
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+      window.removeEventListener('online', onOnlineRefresh);
       supabase.removeChannel(channel);
     };
-  }, []);
-
-  // Debounced sync to Supabase whenever local data changes
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase || !hasLoadedRemoteRef.current) return undefined;
-
-    if (skipNextRemoteSyncRef.current) {
-      skipNextRemoteSyncRef.current = false;
-      return undefined;
-    }
-
-    setSupabaseSyncStatus('syncing');
-    const timer = window.setTimeout(async () => {
-      const { error } = await supabase.from('app_state').upsert({
-        id: SUPABASE_STATE_ID,
-        data,
-        updated_at: new Date().toISOString(),
-      });
-      if (error) {
-        console.error('Supabase sync failed:', error.message);
-        setSupabaseSyncStatus('error');
-      } else {
-        setSupabaseSyncStatus('synced');
-      }
-    }, 300);
-
-    return () => window.clearTimeout(timer);
-  }, [data]);
+  }, [hydrateFromSupabase]);
 
   useEffect(() => {
     try {
@@ -243,11 +553,21 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem('g2r2_student_id', currentStudentId);
+      if (currentStudentId) localStorage.setItem('g2r2_student_id', currentStudentId);
+      else localStorage.removeItem('g2r2_student_id');
     } catch {
       // ignore
     }
   }, [currentStudentId]);
+
+  useEffect(() => {
+    try {
+      if (leadGroupId) localStorage.setItem('g2r2_lead_group', leadGroupId);
+      else localStorage.removeItem('g2r2_lead_group');
+    } catch {
+      // ignore
+    }
+  }, [leadGroupId]);
 
   useEffect(() => {
     try {
@@ -325,16 +645,41 @@ export function AppProvider({ children }) {
     [data.teams, leadGroupId]
   );
 
+  const finishLoginTransition = () => {
+    setLoginSplash((current) => {
+      if (current?.targetRole) {
+        setAuthRole(current.targetRole);
+      }
+      return null;
+    });
+  };
+
   // Auth Actions
-  const registerStudent = ({ fullName, email, password, primaryTeamId, secondaryTeamId }) => {
-    const id = `stu-${Date.now()}`;
+  const registerStudent = async ({ fullName, email, password, primaryTeamId, secondaryTeamId }) => {
+    if (isSupabaseConfigured) {
+      await hydrateFromSupabase({ silent: true });
+    }
+
+    const cleanSlug = fullName.toLowerCase().replace(/[^a-z0-9]+/g, '.') || 'student';
+    const studentEmail = String(email || '').trim().toLowerCase() || `${cleanSlug}@g2r2.edu`;
+
+    const existing = latestDataRef.current.students.find(
+      (s) => s.email?.trim().toLowerCase() === studentEmail
+    );
+    if (existing) {
+      return {
+        ok: false,
+        error: 'An account with this email already exists. Please sign in instead.',
+      };
+    }
+
+    const id = makeId('stu');
     const groupIds = [];
     if (primaryTeamId) groupIds.push(primaryTeamId);
     if (secondaryTeamId && secondaryTeamId !== 'none' && secondaryTeamId !== primaryTeamId) {
       groupIds.push(secondaryTeamId);
     }
-    const cleanSlug = fullName.toLowerCase().replace(/[^a-z0-9]+/g, '.') || 'student';
-    const studentEmail = String(email || '').trim().toLowerCase() || `${cleanSlug}@g2r2.edu`;
+
     const newStudent = {
       id,
       name: fullName.trim(),
@@ -346,21 +691,31 @@ export function AppProvider({ children }) {
       lastActiveDaysAgo: 0,
     };
 
-    setData((prev) => ({
-      ...prev,
-      students: [newStudent, ...prev.students],
-      registrationLogs: [
-        {
-          id: `reg-${Date.now()}`,
-          name: newStudent.name,
-          teams: groupIds,
-          createdAt: new Date().toISOString(),
-        },
-        ...prev.registrationLogs,
-      ],
-    }));
+    const syncRes = await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        students: [newStudent, ...prev.students],
+        registrationLogs: [
+          {
+            id: makeId('reg'),
+            name: newStudent.name,
+            teams: groupIds,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev.registrationLogs,
+        ],
+      }),
+      { immediate: true }
+    );
+
+    if (!syncRes.ok) {
+      return {
+        ok: false,
+        error: `Could not save account to database (${syncRes.error}). Please check Supabase connection.`,
+      };
+    }
+
     setCurrentStudentId(id);
-    setAuthRole('student');
     if (groupIds.length === 1) {
       setActiveGroupId(groupIds[0]);
       setStudentPage('tasks');
@@ -368,60 +723,93 @@ export function AppProvider({ children }) {
       setActiveGroupId(null);
       setStudentPage('overview');
     }
-    showToast('Account created and logged in Admin Registration Logs.');
+    setLoginSplash({
+      targetRole: 'student',
+      subtitle: `Welcome, ${newStudent.name}. Setting up your workspace...`,
+    });
+    showToast('Account created and saved to cohort database.');
+    return { ok: true };
   };
 
-  const signInWithCredentials = (identifierInput, passwordInput) => {
-    const ident = String(identifierInput || '').trim().toLowerCase();
-    const pass = String(passwordInput || '');
-    if (!ident || !pass) {
-      return { ok: false, error: 'Please enter your email and password.' };
-    }
-
-    // 1. Check Admin accounts
+  const matchCredentials = (stateSnapshot, ident, pass) => {
     const adminMatch = ADMIN_ACCOUNTS.find(
       (a) =>
         (a.username?.toLowerCase() === ident || a.email?.toLowerCase() === ident) &&
         a.password === pass
     );
-    if (adminMatch) {
-      setAuthRole('admin');
-      setAdminPage('teams');
-      showToast(`Signed in as ${adminMatch.name}.`);
-      return { ok: true, role: 'admin' };
-    }
+    if (adminMatch) return { type: 'admin', account: adminMatch };
 
-    // 2. Check Team Leads (including newly created teams with temporaryPassword)
-    const leadMatch = data.teams.find(
+    const leadMatch = stateSnapshot.teams.find(
       (t) =>
         !t.archived &&
         (t.leadEmail?.toLowerCase() === ident ||
           t.leadName?.trim().toLowerCase() === ident) &&
         t.temporaryPassword === pass
     );
-    if (leadMatch) {
-      setAuthRole('lead');
-      setLeadGroupId(leadMatch.id);
+    if (leadMatch) return { type: 'lead', team: leadMatch };
+
+    const studentMatch = stateSnapshot.students.find(
+      (s) => s.email?.trim().toLowerCase() === ident && s.password === pass
+    );
+    if (studentMatch) return { type: 'student', student: studentMatch };
+
+    return null;
+  };
+
+  const signInWithCredentials = async (identifierInput, passwordInput) => {
+    const ident = String(identifierInput || '').trim().toLowerCase();
+    const pass = String(passwordInput || '');
+    if (!ident || !pass) {
+      return { ok: false, error: 'Please enter your email and password.' };
+    }
+
+    if (isSupabaseConfigured && !hasLoadedRemoteRef.current && hydratePromiseRef.current) {
+      await hydratePromiseRef.current;
+    }
+
+    let match = matchCredentials(latestDataRef.current, ident, pass);
+
+    // If not found yet and Supabase is configured, pull fresh state in case another device created it seconds ago
+    if (!match && isSupabaseConfigured) {
+      const fresh = await hydrateFromSupabase({ silent: true });
+      match = matchCredentials(fresh, ident, pass);
+    }
+
+    if (match?.type === 'admin') {
+      setAdminPage('teams');
+      setLoginSplash({
+        targetRole: 'admin',
+        subtitle: `Welcome back, ${match.account.name}. Opening Admin Portal...`,
+      });
+      showToast(`Signed in as ${match.account.name}.`);
+      return { ok: true, role: 'admin' };
+    }
+
+    if (match?.type === 'lead') {
+      setLeadGroupId(match.team.id);
       setLeadPage('dashboard');
-      showToast(`Signed in to ${leadMatch.name}.`);
+      setLoginSplash({
+        targetRole: 'lead',
+        subtitle: `Opening ${match.team.name} Lead Space...`,
+      });
+      showToast(`Signed in to ${match.team.name}.`);
       return { ok: true, role: 'lead' };
     }
 
-    // 3. Check Students
-    const studentMatch = data.students.find(
-      (s) => s.email.toLowerCase() === ident && s.password === pass
-    );
-    if (studentMatch) {
-      setCurrentStudentId(studentMatch.id);
-      setAuthRole('student');
-      if (studentMatch.groupIds.length === 1) {
-        setActiveGroupId(studentMatch.groupIds[0]);
+    if (match?.type === 'student') {
+      setCurrentStudentId(match.student.id);
+      if (match.student.groupIds.length === 1) {
+        setActiveGroupId(match.student.groupIds[0]);
         setStudentPage('tasks');
       } else {
         setActiveGroupId(null);
         setStudentPage('overview');
       }
-      showToast(`Welcome back, ${studentMatch.name}.`);
+      setLoginSplash({
+        targetRole: 'student',
+        subtitle: `Welcome back, ${match.student.name}. Preparing your workspace...`,
+      });
+      showToast(`Welcome back, ${match.student.name}.`);
       return { ok: true, role: 'student' };
     }
 
@@ -431,6 +819,7 @@ export function AppProvider({ children }) {
   const signOut = () => {
     setAuthRole(null);
     setActiveGroupId(null);
+    setLeadGroupId(null);
     setStudentPage('overview');
   };
 
@@ -448,7 +837,7 @@ export function AppProvider({ children }) {
   };
 
   const markAllNotificationsRead = () => {
-    setData((prev) => ({
+    applyLocalChange((prev) => ({
       ...prev,
       notifications: prev.notifications.map((n) => ({ ...n, read: true })),
     }));
@@ -456,61 +845,69 @@ export function AppProvider({ children }) {
 
   const submitTaskEvidence = ({ taskId, link, images, notes }) => {
     if (!activeGroupId || !currentStudent) return;
-    setData((prev) => {
-      const existing = prev.submissions.find(
-        (s) => s.taskId === taskId && s.studentId === currentStudent.id
-      );
-      const nextVer = existing ? `v${parseInt(existing.version.replace('v', ''), 10) + 1}` : 'v1';
-      const newSub = {
-        id: existing ? existing.id : `sub-${Date.now()}`,
-        taskId,
-        groupId: activeGroupId,
-        studentId: currentStudent.id,
-        studentName: currentStudent.name,
-        studentInitials: currentStudent.initials,
-        version: nextVer,
-        status: 'Submitted',
-        link,
-        images,
-        notes,
-        leadNote: '',
-        submittedAt: '2026-12-10',
-      };
-      const nextSubs = existing
-        ? prev.submissions.map((s) => (s.id === existing.id ? newSub : s))
-        : [newSub, ...prev.submissions];
-      return { ...prev, submissions: nextSubs };
-    });
+    applyLocalChange(
+      (prev) => {
+        const existing = prev.submissions.find(
+          (s) => s.taskId === taskId && s.studentId === currentStudent.id
+        );
+        const nextVer = existing ? `v${parseInt(existing.version.replace('v', ''), 10) + 1}` : 'v1';
+        const newSub = {
+          id: existing ? existing.id : makeId('sub'),
+          taskId,
+          groupId: activeGroupId,
+          studentId: currentStudent.id,
+          studentName: currentStudent.name,
+          studentInitials: currentStudent.initials,
+          version: nextVer,
+          status: 'Submitted',
+          link,
+          images,
+          notes,
+          leadNote: '',
+          submittedAt: new Date().toISOString().slice(0, 10),
+        };
+        const nextSubs = existing
+          ? prev.submissions.map((s) => (s.id === existing.id ? newSub : s))
+          : [newSub, ...prev.submissions];
+        return { ...prev, submissions: nextSubs };
+      },
+      { immediate: true }
+    );
     showToast('Evidence submitted for Team Lead review.');
   };
 
   const publishBuild = ({ title, link, techStack }) => {
     if (!activeGroupId || !currentStudent) return;
     const item = {
-      id: `build-${Date.now()}`,
+      id: makeId('build'),
       groupId: activeGroupId,
       studentId: currentStudent.id,
       studentName: currentStudent.name,
       title,
       link,
       techStack,
-      date: '2026-12-10',
+      date: new Date().toISOString().slice(0, 10),
     };
-    setData((prev) => ({ ...prev, builds: [item, ...prev.builds] }));
+    applyLocalChange((prev) => ({ ...prev, builds: [item, ...prev.builds] }), {
+      immediate: true,
+    });
     showToast('Build published to team showcase.');
   };
 
   const deleteBuild = (buildId) => {
-    setData((prev) => ({
-      ...prev,
-      builds: prev.builds.filter((b) => b.id !== buildId),
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        builds: prev.builds.filter((b) => b.id !== buildId),
+      }),
+      { immediate: true }
+    );
     showToast('Build removed from your showcase.', 'info');
   };
 
   const rsvpMeetup = (meetupId, status) => {
     if (!currentStudent) return;
-    setData((prev) => ({
+    applyLocalChange((prev) => ({
       ...prev,
       meetups: prev.meetups.map((m) =>
         m.id === meetupId
@@ -524,7 +921,7 @@ export function AppProvider({ children }) {
   const submitTalkRequest = ({ topic, preferredSpeaker, reason }) => {
     if (!activeGroup || !currentStudent) return;
     const newTalk = {
-      id: `talk-${Date.now()}`,
+      id: makeId('talk'),
       groupId: activeGroup.id,
       teamName: activeGroup.name,
       requesterId: currentStudent.id,
@@ -539,16 +936,18 @@ export function AppProvider({ children }) {
       scheduledTime: '',
       leadNote: '',
       adminDeclineReason: '',
-      requestedAt: '2026-12-10 · Just now',
+      requestedAt: `${new Date().toISOString().slice(0, 10)} · Just now`,
       ratings: {},
     };
-    setData((prev) => ({ ...prev, talks: [newTalk, ...prev.talks] }));
+    applyLocalChange((prev) => ({ ...prev, talks: [newTalk, ...prev.talks] }), {
+      immediate: true,
+    });
     showToast('Talk request submitted to your Team Lead.');
   };
 
   const toggleTalkVote = (talkId) => {
     if (!currentStudent) return;
-    setData((prev) => ({
+    applyLocalChange((prev) => ({
       ...prev,
       talks: prev.talks.map((t) => {
         if (t.id !== talkId) return t;
@@ -565,7 +964,7 @@ export function AppProvider({ children }) {
 
   const rateCompletedTalk = (talkId, stars, comment) => {
     if (!currentStudent) return;
-    setData((prev) => ({
+    applyLocalChange((prev) => ({
       ...prev,
       talks: prev.talks.map((t) =>
         t.id === talkId
@@ -590,7 +989,7 @@ export function AppProvider({ children }) {
       .map((line) => line.replace(/^\d+[\).\s]+/, '').trim())
       .filter(Boolean);
     const proposal = {
-      id: `wp-${Date.now()}`,
+      id: makeId('wp'),
       groupId: activeGroupId,
       authorId: currentStudent.id,
       authorName: currentStudent.name,
@@ -599,12 +998,15 @@ export function AppProvider({ children }) {
       proposedGuidelines,
       status: 'pending',
       leadNote: '',
-      createdAt: '2026-12-10',
+      createdAt: new Date().toISOString().slice(0, 10),
     };
-    setData((prev) => ({
-      ...prev,
-      wikiProposals: [proposal, ...prev.wikiProposals],
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiProposals: [proposal, ...prev.wikiProposals],
+      }),
+      { immediate: true }
+    );
     showToast('Wiki edit proposal submitted for Lead approval.');
   };
 
@@ -619,13 +1021,13 @@ export function AppProvider({ children }) {
       if (!clean || existingNames.has(clean.toLowerCase())) return;
       existingNames.add(clean.toLowerCase());
       added.push({
-        id: `sk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: makeId('sk'),
         groupId,
         name: clean,
         category: 'Synced from Jobs',
         description: `Automatically synced from job role tags in ${groupId}.`,
         status: 'Active',
-        history: ['Synced from Jobs module on Dec 10'],
+        history: ['Synced from Jobs module'],
       });
     });
     return added.length ? [...prevSkills, ...added] : prevSkills;
@@ -641,7 +1043,7 @@ export function AppProvider({ children }) {
       )
     );
     const payload = {
-      id: editingId || `job-${Date.now()}`,
+      id: editingId || makeId('job'),
       groupId: leadGroupId,
       title: jobInput.title,
       company: jobInput.company,
@@ -651,45 +1053,53 @@ export function AppProvider({ children }) {
       description: jobInput.description,
       skills: normalizedTags,
     };
-    setData((prev) => ({
-      ...prev,
-      jobs: editingId
-        ? prev.jobs.map((j) => (j.id === editingId ? payload : j))
-        : [payload, ...prev.jobs],
-      skills: syncSkillsFromTags(prev.skills, leadGroupId, normalizedTags),
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        jobs: editingId
+          ? prev.jobs.map((j) => (j.id === editingId ? payload : j))
+          : [payload, ...prev.jobs],
+        skills: syncSkillsFromTags(prev.skills, leadGroupId, normalizedTags),
+      }),
+      { immediate: true }
+    );
     showToast(editingId ? 'Job post updated & skills synced.' : 'Job post added & skills synced.');
   };
 
   const deleteJob = (jobId) => {
-    setData((prev) => ({ ...prev, jobs: prev.jobs.filter((j) => j.id !== jobId) }));
+    applyLocalChange(
+      (prev) => ({ ...prev, jobs: prev.jobs.filter((j) => j.id !== jobId) }),
+      { immediate: true }
+    );
     showToast('Job post deleted.', 'info');
   };
 
   const addSkill = ({ name, category, description }) => {
     const item = {
-      id: `sk-${Date.now()}`,
+      id: makeId('sk'),
       groupId: leadGroupId,
       name: name.trim(),
       category: category.trim() || 'Core',
       description: description.trim(),
       status: 'Active',
-      history: ['Added to group catalog on Dec 10'],
+      history: ['Added to group catalog'],
     };
-    setData((prev) => ({ ...prev, skills: [item, ...prev.skills] }));
+    applyLocalChange((prev) => ({ ...prev, skills: [item, ...prev.skills] }), {
+      immediate: true,
+    });
     showToast(`Skill "${item.name}" added.`);
   };
 
   const renameSkill = (skillId, newName) => {
     if (!newName.trim()) return;
-    setData((prev) => ({
+    applyLocalChange((prev) => ({
       ...prev,
       skills: prev.skills.map((s) =>
         s.id === skillId
           ? {
               ...s,
               name: newName.trim(),
-              history: [`Renamed from "${s.name}" on Dec 10`, ...(s.history || [])],
+              history: [`Renamed from "${s.name}"`, ...(s.history || [])],
             }
           : s
       ),
@@ -699,7 +1109,7 @@ export function AppProvider({ children }) {
 
   const createTask = (taskInput) => {
     const item = {
-      id: `task-${Date.now()}`,
+      id: makeId('task'),
       groupId: leadGroupId,
       title: taskInput.title,
       type: taskInput.type,
@@ -709,26 +1119,31 @@ export function AppProvider({ children }) {
       referenceLinks: [],
       requireEvidence: taskInput.requireEvidence,
       createdBy: leadGroup?.leadName || 'Team Lead',
-      createdAt: '2026-12-10',
+      createdAt: new Date().toISOString().slice(0, 10),
     };
-    setData((prev) => ({ ...prev, tasks: [item, ...prev.tasks] }));
+    applyLocalChange((prev) => ({ ...prev, tasks: [item, ...prev.tasks] }), {
+      immediate: true,
+    });
     showToast(`${taskInput.type} published to team workspace.`);
   };
 
   const reviewSubmission = (submissionId, status, leadNote) => {
-    setData((prev) => ({
-      ...prev,
-      submissions: prev.submissions.map((s) =>
-        s.id === submissionId ? { ...s, status, leadNote } : s
-      ),
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        submissions: prev.submissions.map((s) =>
+          s.id === submissionId ? { ...s, status, leadNote } : s
+        ),
+      }),
+      { immediate: true }
+    );
     showToast(`Submission marked as ${status}.`);
   };
 
   const scheduleMeetup = ({ title, location, date, time, meetingLink }) => {
     const format = meetingLink ? 'Online' : 'In-person';
     const item = {
-      id: `meet-${Date.now()}`,
+      id: makeId('meet'),
       groupId: leadGroupId,
       teamName: leadGroup?.name || 'Team',
       leadName: leadGroup?.leadName || 'Team Lead',
@@ -747,29 +1162,37 @@ export function AppProvider({ children }) {
       rsvps: {},
       attendance: {},
     };
-    setData((prev) => ({ ...prev, meetups: [item, ...prev.meetups] }));
+    applyLocalChange((prev) => ({ ...prev, meetups: [item, ...prev.meetups] }), {
+      immediate: true,
+    });
     showToast('Meetup scheduled on calendar.');
   };
 
   const updateMeetup = (meetupId, patch) => {
-    setData((prev) => ({
-      ...prev,
-      meetups: prev.meetups.map((m) => (m.id === meetupId ? { ...m, ...patch } : m)),
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        meetups: prev.meetups.map((m) => (m.id === meetupId ? { ...m, ...patch } : m)),
+      }),
+      { immediate: true }
+    );
     showToast('Meetup updated.');
   };
 
   const cancelMeetup = (meetupId) => {
-    setData((prev) => ({
-      ...prev,
-      meetups: prev.meetups.filter((m) => m.id !== meetupId),
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        meetups: prev.meetups.filter((m) => m.id !== meetupId),
+      }),
+      { immediate: true }
+    );
     showToast('Meetup cancelled.', 'info');
   };
 
   const createLeadTalk = ({ topic, preferredSpeaker, reason, proposedDate }) => {
     const item = {
-      id: `talk-${Date.now()}`,
+      id: makeId('talk'),
       groupId: leadGroupId,
       teamName: leadGroup?.name || 'Team',
       requesterId: 'lead',
@@ -784,31 +1207,36 @@ export function AppProvider({ children }) {
       scheduledTime: '06:00 PM',
       leadNote: 'Proposed by Team Lead for Admin confirmation.',
       adminDeclineReason: '',
-      requestedAt: '2026-12-10 · Just now',
+      requestedAt: `${new Date().toISOString().slice(0, 10)} · Just now`,
       ratings: {},
     };
-    setData((prev) => ({ ...prev, talks: [item, ...prev.talks] }));
+    applyLocalChange((prev) => ({ ...prev, talks: [item, ...prev.talks] }), {
+      immediate: true,
+    });
     showToast('Talk sent to Admin Hub for final confirmation.');
   };
 
   const reviewTalkRequest = (talkId, decision, proposedDate, leadNote) => {
-    setData((prev) => ({
-      ...prev,
-      talks: prev.talks.map((t) => {
-        if (t.id !== talkId) return t;
-        if (decision === 'approve') {
-          return {
-            ...t,
-            status: 'Lead approved',
-            proposedDate,
-            scheduledDate: proposedDate,
-            scheduledTime: t.scheduledTime || '06:00 PM',
-            leadNote,
-          };
-        }
-        return { ...t, status: 'Rejected', leadNote };
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        talks: prev.talks.map((t) => {
+          if (t.id !== talkId) return t;
+          if (decision === 'approve') {
+            return {
+              ...t,
+              status: 'Lead approved',
+              proposedDate,
+              scheduledDate: proposedDate,
+              scheduledTime: t.scheduledTime || '06:00 PM',
+              leadNote,
+            };
+          }
+          return { ...t, status: 'Rejected', leadNote };
+        }),
       }),
-    }));
+      { immediate: true }
+    );
     showToast(
       decision === 'approve'
         ? 'Approved and forwarded to Admin Hub TalkUps.'
@@ -818,31 +1246,34 @@ export function AppProvider({ children }) {
   };
 
   const reviewWikiProposal = (proposalId, decision, leadNote) => {
-    setData((prev) => {
-      const target = prev.wikiProposals.find((p) => p.id === proposalId);
-      if (!target) return prev;
-      let nextWikis = prev.wikis;
-      if (decision === 'approved') {
-        const current = prev.wikis[target.groupId] || { revision: 'rev-0', guidelines: [] };
-        const revNum = parseInt(current.revision.replace('rev-', ''), 10) || 1;
-        nextWikis = {
-          ...prev.wikis,
-          [target.groupId]: {
-            revision: `rev-${revNum + 1}`,
-            updatedBy: `${leadGroup?.leadName || 'Team Lead'} (Lead)`,
-            updatedAt: '2026-12-10',
-            guidelines: target.proposedGuidelines,
-          },
+    applyLocalChange(
+      (prev) => {
+        const target = prev.wikiProposals.find((p) => p.id === proposalId);
+        if (!target) return prev;
+        let nextWikis = prev.wikis;
+        if (decision === 'approved') {
+          const current = prev.wikis[target.groupId] || { revision: 'rev-0', guidelines: [] };
+          const revNum = parseInt(current.revision.replace('rev-', ''), 10) || 1;
+          nextWikis = {
+            ...prev.wikis,
+            [target.groupId]: {
+              revision: `rev-${revNum + 1}`,
+              updatedBy: `${leadGroup?.leadName || 'Team Lead'} (Lead)`,
+              updatedAt: new Date().toISOString().slice(0, 10),
+              guidelines: target.proposedGuidelines,
+            },
+          };
+        }
+        return {
+          ...prev,
+          wikis: nextWikis,
+          wikiProposals: prev.wikiProposals.map((p) =>
+            p.id === proposalId ? { ...p, status: decision, leadNote } : p
+          ),
         };
-      }
-      return {
-        ...prev,
-        wikis: nextWikis,
-        wikiProposals: prev.wikiProposals.map((p) =>
-          p.id === proposalId ? { ...p, status: decision, leadNote } : p
-        ),
-      };
-    });
+      },
+      { immediate: true }
+    );
     showToast(
       decision === 'approved' ? 'Wiki proposal published as live revision.' : 'Wiki proposal rejected.',
       decision === 'approved' ? 'success' : 'info'
@@ -850,13 +1281,13 @@ export function AppProvider({ children }) {
   };
 
   // Admin Actions
-  const addTeam = ({ name, leadName, temporaryPassword, description }) => {
-    const id = `team-${Date.now()}`;
+  const addTeam = async ({ name, leadName, temporaryPassword, description }) => {
+    const id = makeId('team');
     const leadEmail = toLeadEmail(leadName);
     const item = {
       id,
       name,
-      leadId: `lead-${Date.now()}`,
+      leadId: makeId('lead'),
       leadName,
       leadEmail,
       temporaryPassword: temporaryPassword || 'lead123',
@@ -865,127 +1296,182 @@ export function AppProvider({ children }) {
       progress: 0,
       archived: false,
     };
-    setData((prev) => ({ ...prev, teams: [item, ...prev.teams] }));
-    showToast(`Team "${name}" created. Lead login: ${leadEmail}`);
+    const res = await applyLocalChange(
+      (prev) => ({ ...prev, teams: [item, ...prev.teams] }),
+      { immediate: true }
+    );
+    if (!res.ok) {
+      showToast(`Team saved locally only — database error: ${res.error}`, 'info');
+      return;
+    }
+    showToast(`Team "${name}" created & synced. Lead login: ${leadEmail}`);
   };
 
-  const updateTeam = (teamId, patch) => {
-    setData((prev) => ({
-      ...prev,
-      teams: prev.teams.map((t) => {
-        if (t.id !== teamId) return t;
-        const nextLeadName = patch.leadName ?? t.leadName;
-        return {
-          ...t,
-          ...patch,
-          leadEmail: patch.leadName ? toLeadEmail(nextLeadName) : t.leadEmail,
-          temporaryPassword: patch.temporaryPassword
-            ? patch.temporaryPassword
-            : t.temporaryPassword,
-        };
+  const updateTeam = async (teamId, patch) => {
+    const res = await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        teams: prev.teams.map((t) => {
+          if (t.id !== teamId) return t;
+          const nextLeadName = patch.leadName ?? t.leadName;
+          return {
+            ...t,
+            ...patch,
+            leadEmail: patch.leadName ? toLeadEmail(nextLeadName) : t.leadEmail,
+            temporaryPassword: patch.temporaryPassword
+              ? patch.temporaryPassword
+              : t.temporaryPassword,
+          };
+        }),
       }),
-    }));
-    showToast('Team details updated.');
+      { immediate: true }
+    );
+    if (!res.ok) {
+      showToast(`Updated locally only — database error: ${res.error}`, 'info');
+      return;
+    }
+    showToast('Team details updated & synced.');
   };
 
   const archiveTeam = (teamId) => {
-    setData((prev) => ({
-      ...prev,
-      teams: prev.teams.map((t) => (t.id === teamId ? { ...t, archived: true } : t)),
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        teams: prev.teams.map((t) => (t.id === teamId ? { ...t, archived: true } : t)),
+      }),
+      { immediate: true }
+    );
     showToast('Team archived.', 'info');
   };
 
-  const addStudentToTeam = (teamId, { name, email, password }) => {
-    setData((prev) => {
-      const existing = prev.students.find(
-        (s) => s.email.toLowerCase() === email.trim().toLowerCase()
-      );
-      if (existing) {
-        return {
-          ...prev,
-          students: prev.students.map((s) =>
-            s.id === existing.id && !s.groupIds.includes(teamId)
-              ? { ...s, groupIds: [...s.groupIds, teamId] }
-              : s
-          ),
+  const addStudentToTeam = async (teamId, { name, email, password }) => {
+    const res = await applyLocalChange(
+      (prev) => {
+        const cleanEmail = email.trim().toLowerCase();
+        const existing = prev.students.find(
+          (s) => s.email?.trim().toLowerCase() === cleanEmail
+        );
+        if (existing) {
+          return {
+            ...prev,
+            students: prev.students.map((s) =>
+              s.id === existing.id
+                ? {
+                    ...s,
+                    groupIds: s.groupIds.includes(teamId)
+                      ? s.groupIds
+                      : [...s.groupIds, teamId],
+                    password: password?.trim() ? password.trim() : s.password,
+                  }
+                : s
+            ),
+          };
+        }
+        const newStu = {
+          id: makeId('stu'),
+          name: name.trim(),
+          initials: getInitials(name),
+          email: cleanEmail,
+          password: password?.trim() || 'student123',
+          college: 'Cohort 2026',
+          groupIds: [teamId],
+          lastActiveDaysAgo: 0,
         };
-      }
-      const newStu = {
-        id: `stu-${Date.now()}`,
-        name: name.trim(),
-        initials: getInitials(name),
-        email: email.trim(),
-        password: password?.trim() || 'student123',
-        college: 'Cohort 2026',
-        groupIds: [teamId],
-        lastActiveDaysAgo: 0,
-      };
-      return { ...prev, students: [newStu, ...prev.students] };
-    });
-    showToast(`Added ${name} to team roster.`);
+        return { ...prev, students: [newStu, ...prev.students] };
+      },
+      { immediate: true }
+    );
+    if (!res.ok) {
+      showToast(`Added locally only — database error: ${res.error}`, 'info');
+      return;
+    }
+    showToast(`Added ${name} to team roster & synced.`);
   };
 
   const transferStudent = (studentId, fromTeamId, toTeamId) => {
-    setData((prev) => ({
-      ...prev,
-      students: prev.students.map((s) => {
-        if (s.id !== studentId) return s;
-        const filtered = s.groupIds.filter((id) => id !== fromTeamId);
-        return {
-          ...s,
-          groupIds: filtered.includes(toTeamId) ? filtered : [...filtered, toTeamId],
-        };
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        students: prev.students.map((s) => {
+          if (s.id !== studentId) return s;
+          const filtered = s.groupIds.filter((id) => id !== fromTeamId);
+          return {
+            ...s,
+            groupIds: filtered.includes(toTeamId) ? filtered : [...filtered, toTeamId],
+          };
+        }),
       }),
-    }));
+      { immediate: true }
+    );
     showToast('Student transferred to destination team.');
   };
 
   const removeStudentFromTeam = (studentId, teamId) => {
-    setData((prev) => ({
-      ...prev,
-      students: prev.students.map((s) =>
-        s.id === studentId
-          ? { ...s, groupIds: s.groupIds.filter((id) => id !== teamId) }
-          : s
-      ),
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        students: prev.students.map((s) =>
+          s.id === studentId
+            ? { ...s, groupIds: s.groupIds.filter((id) => id !== teamId) }
+            : s
+        ),
+      }),
+      { immediate: true }
+    );
     showToast('Student removed from team.', 'info');
   };
 
   const acceptTalkUp = (talkId) => {
-    setData((prev) => ({
-      ...prev,
-      talks: prev.talks.map((t) =>
-        t.id === talkId
-          ? {
-              ...t,
-              status: 'Scheduled',
-              scheduledDate: t.scheduledDate || t.proposedDate || '2026-12-13',
-              scheduledTime: t.scheduledTime || '06:00 PM',
-              meetingLink: t.meetingLink || 'https://meet.google.com/g2r2-talkup-live',
-            }
-          : t
-      ),
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        talks: prev.talks.map((t) =>
+          t.id === talkId
+            ? {
+                ...t,
+                status: 'Scheduled',
+                scheduledDate: t.scheduledDate || t.proposedDate || '2026-12-13',
+                scheduledTime: t.scheduledTime || '06:00 PM',
+                meetingLink: t.meetingLink || 'https://meet.google.com/g2r2-talkup-live',
+              }
+            : t
+        ),
+      }),
+      { immediate: true }
+    );
     showToast('TalkUp accepted and added to cohort calendar.');
   };
 
   const declineTalkUp = (talkId, reason) => {
-    setData((prev) => ({
-      ...prev,
-      talks: prev.talks.map((t) =>
-        t.id === talkId
-          ? { ...t, status: 'Rejected', adminDeclineReason: reason }
-          : t
-      ),
-    }));
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        talks: prev.talks.map((t) =>
+          t.id === talkId
+            ? { ...t, status: 'Rejected', adminDeclineReason: reason }
+            : t
+        ),
+      }),
+      { immediate: true }
+    );
     showToast('TalkUp declined with feedback sent to student.', 'info');
   };
 
-  const clearAllData = () => {
+  const clearAllData = async () => {
     const fresh = buildDefaultState();
-    setData(fresh);
+    await applyLocalChange(fresh, { immediate: true });
+    if (isSupabaseConfigured && supabase) {
+      await supabase
+        .from('app_state')
+        .upsert(
+          {
+            id: LEGACY_APP_STATE_ID,
+            data: fresh,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+    }
     setCurrentStudentId(null);
     setActiveGroupId(null);
     setLeadGroupId(null);
@@ -1019,8 +1505,11 @@ export function AppProvider({ children }) {
     setAdminHubTab,
     toast,
     showToast,
+    loginSplash,
+    finishLoginTransition,
     isSupabaseConfigured,
     supabaseSyncStatus,
+    refreshFromSupabase: () => hydrateFromSupabase({ silent: false }),
     isOnline,
     canInstall: Boolean(deferredPrompt),
     promptInstall,
