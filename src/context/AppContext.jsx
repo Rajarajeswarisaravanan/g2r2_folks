@@ -334,7 +334,6 @@ export function AppProvider({ children }) {
   const [adminHubTab, setAdminHubTab] = useState('calendar');
 
   const [toast, setToast] = useState(null);
-  const [loginSplash, setLoginSplash] = useState(null);
   const [supabaseSyncStatus, setSupabaseSyncStatus] = useState(
     isSupabaseConfigured ? 'syncing' : 'disabled'
   );
@@ -645,15 +644,6 @@ export function AppProvider({ children }) {
     [data.teams, leadGroupId]
   );
 
-  const finishLoginTransition = () => {
-    setLoginSplash((current) => {
-      if (current?.targetRole) {
-        setAuthRole(current.targetRole);
-      }
-      return null;
-    });
-  };
-
   // Auth Actions
   const registerStudent = async ({ fullName, email, password, primaryTeamId, secondaryTeamId }) => {
     if (isSupabaseConfigured) {
@@ -723,10 +713,7 @@ export function AppProvider({ children }) {
       setActiveGroupId(null);
       setStudentPage('overview');
     }
-    setLoginSplash({
-      targetRole: 'student',
-      subtitle: `Welcome, ${newStudent.name}. Setting up your workspace...`,
-    });
+    setAuthRole('student');
     showToast('Account created and saved to cohort database.');
     return { ok: true };
   };
@@ -777,10 +764,7 @@ export function AppProvider({ children }) {
 
     if (match?.type === 'admin') {
       setAdminPage('teams');
-      setLoginSplash({
-        targetRole: 'admin',
-        subtitle: `Welcome back, ${match.account.name}. Opening Admin Portal...`,
-      });
+      setAuthRole('admin');
       showToast(`Signed in as ${match.account.name}.`);
       return { ok: true, role: 'admin' };
     }
@@ -788,10 +772,7 @@ export function AppProvider({ children }) {
     if (match?.type === 'lead') {
       setLeadGroupId(match.team.id);
       setLeadPage('dashboard');
-      setLoginSplash({
-        targetRole: 'lead',
-        subtitle: `Opening ${match.team.name} Lead Space...`,
-      });
+      setAuthRole('lead');
       showToast(`Signed in to ${match.team.name}.`);
       return { ok: true, role: 'lead' };
     }
@@ -805,10 +786,7 @@ export function AppProvider({ children }) {
         setActiveGroupId(null);
         setStudentPage('overview');
       }
-      setLoginSplash({
-        targetRole: 'student',
-        subtitle: `Welcome back, ${match.student.name}. Preparing your workspace...`,
-      });
+      setAuthRole('student');
       showToast(`Welcome back, ${match.student.name}.`);
       return { ok: true, role: 'student' };
     }
@@ -1505,8 +1483,6 @@ export function AppProvider({ children }) {
     setAdminHubTab,
     toast,
     showToast,
-    loginSplash,
-    finishLoginTransition,
     isSupabaseConfigured,
     supabaseSyncStatus,
     refreshFromSupabase: () => hydrateFromSupabase({ silent: false }),

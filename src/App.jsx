@@ -4,11 +4,10 @@ import AuthModule from './components/AuthModule';
 import StudentModule from './components/StudentModule';
 import LeadModule from './components/LeadModule';
 import AdminModule from './components/AdminModule';
-import LoginTransition from './components/LoginTransition';
 import { ToastBanner } from './components/SharedUI';
 
 function AppRouter() {
-  const { authRole, toast, loginSplash } = useApp();
+  const { authRole, toast } = useApp();
 
   return (
     <>
@@ -16,7 +15,6 @@ function AppRouter() {
       {authRole === 'student' && <StudentModule />}
       {authRole === 'lead' && <LeadModule />}
       {authRole === 'admin' && <AdminModule />}
-      {loginSplash && <LoginTransition />}
       <ToastBanner toast={toast} />
     </>
   );

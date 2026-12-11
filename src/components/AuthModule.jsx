@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { MaterialIcon, PwaBar, SupabaseStatusBadge } from './SharedUI';
+import { MaterialIcon, PwaBar } from './SharedUI';
 
 export default function AuthModule() {
   const {
     data,
     registerStudent,
     signInWithCredentials,
-    supabaseSyncStatus,
     isOnline,
     canInstall,
     promptInstall,
@@ -199,34 +198,14 @@ export default function AuthModule() {
                 <div className="rounded-2xl bg-surface-bright border border-outline-variant shadow-subtle p-6 sm:p-8 animate-surface-enter">
                   {!forgotOpen ? (
                     <form onSubmit={handleSignIn} className="space-y-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h2 className="font-headline text-2xl font-bold text-on-surface">
-                            Sign In
-                          </h2>
-                          <p className="text-xs text-on-surface-variant mt-1">
-                            Enter your credentials to access your workspace.
-                          </p>
-                        </div>
-                        <SupabaseStatusBadge status={supabaseSyncStatus} />
+                      <div>
+                        <h2 className="font-headline text-2xl font-bold text-on-surface">
+                          Sign In
+                        </h2>
+                        <p className="text-xs text-on-surface-variant mt-1">
+                          Enter your credentials to access your workspace.
+                        </p>
                       </div>
-
-                      {supabaseSyncStatus === 'disabled' && (
-                        <div className="rounded-lg bg-warning-container text-on-warning-container border border-amber-300 px-3 py-2 text-xs">
-                          Database sync is inactive (Local Only). Set{' '}
-                          <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
-                          <code className="font-mono">VITE_SUPABASE_PUBLISHABLE_KEY</code>{' '}
-                          and redeploy so accounts and teams sync across devices.
-                        </div>
-                      )}
-
-                      {supabaseSyncStatus === 'error' && (
-                        <div className="rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs">
-                          Could not reach Supabase database. Verify{' '}
-                          <code className="font-mono">supabase/schema.sql</code> was run
-                          and your API key is valid.
-                        </div>
-                      )}
 
                       <div>
                         <label className="block text-xs font-semibold text-on-surface mb-1">
@@ -365,16 +344,13 @@ export default function AuthModule() {
               <>
                 <div className="rounded-2xl bg-surface-bright border border-outline-variant shadow-subtle p-6 sm:p-8 animate-surface-enter">
                   <form onSubmit={handleSignup} className="space-y-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h2 className="font-headline text-xl font-bold text-on-surface">
-                          Create Student Account
-                        </h2>
-                        <p className="text-xs text-on-surface-variant mt-1">
-                          Select one mandatory primary team and an optional secondary team.
-                        </p>
-                      </div>
-                      <SupabaseStatusBadge status={supabaseSyncStatus} />
+                    <div>
+                      <h2 className="font-headline text-xl font-bold text-on-surface">
+                        Create Student Account
+                      </h2>
+                      <p className="text-xs text-on-surface-variant mt-1">
+                        Select one mandatory primary team and an optional secondary team.
+                      </p>
                     </div>
 
                     <div className="space-y-3">
