@@ -228,12 +228,21 @@ export default function LeadModule() {
   ];
 
   const navContent = (
-    <div className="flex flex-col h-full bg-surface-bright border-r border-outline-variant">
-      <div className="p-4 border-b border-outline-variant flex items-center justify-between gap-2">
+    <div
+      className="flex flex-col h-full border-r"
+      style={{
+        background: leadTheme.sidebarBg,
+        borderColor: leadTheme.border,
+      }}
+    >
+      <div
+        className="p-4 border-b flex items-center justify-between gap-2"
+        style={{ borderColor: leadTheme.border }}
+      >
         <div className="flex items-center gap-2.5">
           <span
-            className="h-9 w-9 rounded-xl text-white flex items-center justify-center"
-            style={{ backgroundColor: leadTheme.primary }}
+            className="h-9 w-9 rounded-xl text-white flex items-center justify-center shadow-sm"
+            style={{ background: leadTheme.gradient }}
           >
             <MaterialIcon name="track_changes" className="text-[20px]" />
           </span>
@@ -271,13 +280,13 @@ export default function LeadModule() {
             }}
             style={
               leadPage === item.id
-                ? { backgroundColor: leadTheme.primary, color: '#FFFFFF' }
+                ? { background: leadTheme.gradient, color: '#FFFFFF' }
                 : undefined
             }
             className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
               leadPage === item.id
                 ? 'shadow-sm'
-                : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+                : 'text-on-surface-variant hover:bg-white/70 hover:text-on-surface'
             }`}
           >
             <MaterialIcon name={item.icon} className="text-[19px]" />
@@ -285,15 +294,18 @@ export default function LeadModule() {
           </button>
         ))}
 
-        <div className="pt-4 mt-4 border-t border-outline-variant px-2">
+        <div
+          className="pt-4 mt-4 border-t px-2"
+          style={{ borderColor: leadTheme.border }}
+        >
           <span className="text-[10px] font-bold uppercase tracking-wider text-outline block mb-1.5">
             MANAGED GROUP · {leadTheme.name}
           </span>
           <div
             className="rounded-lg border px-3 py-2 text-xs font-semibold"
             style={{
-              backgroundColor: leadTheme.soft,
-              borderColor: leadTheme.border,
+              background: leadTheme.cardBg,
+              borderColor: leadTheme.cardBorder,
               color: leadTheme.text,
             }}
           >
@@ -302,11 +314,14 @@ export default function LeadModule() {
         </div>
       </div>
 
-      <div className="p-3 border-t border-outline-variant space-y-2.5">
+      <div
+        className="p-3 border-t space-y-2.5"
+        style={{ borderColor: leadTheme.border }}
+      >
         <div className="flex items-center gap-2.5 px-2 py-1.5">
           <div
             className="h-9 w-9 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
-            style={{ backgroundColor: leadTheme.primary }}
+            style={{ background: leadTheme.gradient }}
           >
             {(leadGroup?.leadName || 'TL')
               .split(/\s+/)
@@ -338,7 +353,10 @@ export default function LeadModule() {
   );
 
   return (
-    <div className="min-h-[100dvh] bg-surface flex">
+    <div
+      className="min-h-[100dvh] flex transition-colors"
+      style={{ backgroundColor: leadTheme.pageBg }}
+    >
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {navContent}
       </aside>
@@ -355,18 +373,28 @@ export default function LeadModule() {
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="lg:hidden sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-outline-variant px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+        <header
+          className="lg:hidden sticky top-0 z-20 backdrop-blur border-b px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3"
+          style={{
+            backgroundColor: leadTheme.soft,
+            borderColor: leadTheme.border,
+          }}
+        >
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-1.5 rounded-lg border border-outline-variant bg-surface-bright text-on-surface"
+              className="lg:hidden p-1.5 rounded-lg border bg-white text-on-surface"
+              style={{ borderColor: leadTheme.border }}
               aria-label="Open menu"
             >
               <MaterialIcon name="menu" />
             </button>
-            <span className="lg:hidden font-display font-bold text-sm text-primary">
-              Lead Space
+            <span
+              className="lg:hidden font-display font-bold text-sm"
+              style={{ color: leadTheme.dark }}
+            >
+              {leadGroup?.name || 'Lead Space'}
             </span>
           </div>
         </header>
@@ -479,13 +507,22 @@ export default function LeadModule() {
 
               {/* Summary Cards */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-8 rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-4 shadow-subtle">
+                <div
+                  className="lg:col-span-8 rounded-2xl border p-5 space-y-4 shadow-subtle"
+                  style={{
+                    background: leadTheme.cardBg,
+                    borderColor: leadTheme.cardBorder,
+                  }}
+                >
                   <div className="flex items-center gap-2">
-                    <span className="h-9 w-9 rounded-xl bg-secondary-container text-on-secondary-container flex items-center justify-center">
+                    <span
+                      className="h-9 w-9 rounded-xl text-white flex items-center justify-center"
+                      style={{ background: leadTheme.gradient }}
+                    >
                       <MaterialIcon name="fact_check" />
                     </span>
-                    <h3 className="font-headline text-base font-bold text-on-surface">
-                      Pending Items
+                    <h3 className="font-headline text-base font-bold" style={{ color: leadTheme.dark }}>
+                      Team Overview
                     </h3>
                   </div>
 
@@ -534,12 +571,21 @@ export default function LeadModule() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-4 rounded-2xl bg-surface-bright border border-outline-variant p-5 flex flex-col justify-between gap-4 shadow-subtle">
+                <div
+                  className="lg:col-span-4 rounded-2xl border p-5 flex flex-col justify-between gap-4 shadow-subtle"
+                  style={{
+                    background: leadTheme.cardBg,
+                    borderColor: leadTheme.cardBorder,
+                  }}
+                >
                   <div className="space-y-2">
-                    <span className="h-9 w-9 rounded-xl bg-accent-cyan-soft text-primary flex items-center justify-center">
+                    <span
+                      className="h-9 w-9 rounded-xl text-white flex items-center justify-center"
+                      style={{ background: leadTheme.gradient }}
+                    >
                       <MaterialIcon name="auto_stories" />
                     </span>
-                    <h3 className="font-headline text-base font-bold text-on-surface">
+                    <h3 className="font-headline text-base font-bold" style={{ color: leadTheme.dark }}>
                       Skills Catalog
                     </h3>
                     <p className="text-xs text-on-surface-variant tabular-nums">
@@ -549,7 +595,8 @@ export default function LeadModule() {
                   <button
                     type="button"
                     onClick={() => setLeadPage('skills')}
-                    className="text-left text-xs font-semibold text-primary hover:underline"
+                    className="text-left text-xs font-bold hover:underline"
+                    style={{ color: leadTheme.primary }}
                   >
                     Open Skills Catalog →
                   </button>
@@ -1961,7 +2008,11 @@ export default function LeadModule() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-bright/95 backdrop-blur border-t border-outline-variant pb-safe"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur border-t pb-safe"
+        style={{
+          backgroundColor: leadTheme.soft,
+          borderColor: leadTheme.border,
+        }}
       >
         <div className="grid grid-cols-5 max-w-xl mx-auto">
           {[

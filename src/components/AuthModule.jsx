@@ -48,11 +48,8 @@ export default function AuthModule() {
         <span className="auth-line auth-line-orange auth-line-5" />
       </div>
 
-      {/* Top 2-color orange/blue accent bar */}
-      <div className="h-1 w-full flex relative z-10 shrink-0">
-        <div className="w-5/12 bg-brand-orange" />
-        <div className="w-7/12 bg-brand-sky" />
-      </div>
+      {/* Top gradient purple-to-pink accent bar */}
+      <div className="h-1.5 w-full bg-purple-pink-gradient relative z-10 shrink-0" />
 
       {/* Centered Sign In Container (Desktop & Mobile) */}
       <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6">
@@ -61,7 +58,7 @@ export default function AuthModule() {
             {/* Brand Header */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="h-10 w-10 rounded-xl bg-primary-container border border-brand-sky/30 flex items-center justify-center text-brand-sky shrink-0">
+                <span className="h-10 w-10 rounded-xl bg-purple-pink-gradient flex items-center justify-center text-white shrink-0 shadow-sm">
                   <MaterialIcon name="track_changes" className="text-[22px]" />
                 </span>
                 <div>
@@ -141,7 +138,7 @@ export default function AuthModule() {
               <button
                 type="submit"
                 disabled={authBusy}
-                className="w-full rounded-lg bg-primary text-on-primary py-2.5 px-4 text-sm font-semibold hover:bg-primary-container transition disabled:opacity-60"
+                className="w-full rounded-lg bg-purple-pink-gradient text-white py-2.5 px-4 text-sm font-semibold hover:opacity-95 transition disabled:opacity-60 shadow-sm"
               >
                 {authBusy ? 'Signing in...' : 'Sign In'}
               </button>

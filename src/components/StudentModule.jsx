@@ -295,12 +295,26 @@ export default function StudentModule() {
   };
 
   const navContent = (
-    <div className="flex flex-col h-full bg-surface-bright border-r border-outline-variant">
-      <div className="p-4 border-b border-outline-variant flex items-center justify-between gap-2">
+    <div
+      className="flex flex-col h-full border-r transition-colors"
+      style={
+        activeGroup
+          ? { background: activeTheme.sidebarBg, borderColor: activeTheme.border }
+          : { backgroundColor: '#FFFFFF', borderColor: '#E9DDFB' }
+      }
+    >
+      <div
+        className="p-4 border-b flex items-center justify-between gap-2"
+        style={activeGroup ? { borderColor: activeTheme.border } : { borderColor: '#E9DDFB' }}
+      >
         <div className="flex items-center gap-2.5">
           <span
-            className="h-9 w-9 rounded-xl text-white flex items-center justify-center"
-            style={{ backgroundColor: activeGroup ? activeTheme.primary : '#0B193C' }}
+            className="h-9 w-9 rounded-xl text-white flex items-center justify-center shadow-sm"
+            style={{
+              background: activeGroup
+                ? activeTheme.gradient
+                : 'linear-gradient(135deg, #6D28D9 0%, #DB2777 100%)',
+            }}
           >
             <MaterialIcon name="track_changes" className="text-[20px]" />
           </span>
@@ -337,8 +351,8 @@ export default function StudentModule() {
           <div
             className="px-3 py-2 mb-2 rounded-lg border"
             style={{
-              backgroundColor: activeTheme.soft,
-              borderColor: activeTheme.border,
+              background: activeTheme.cardBg,
+              borderColor: activeTheme.cardBorder,
             }}
           >
             <span
@@ -484,7 +498,10 @@ export default function StudentModule() {
   );
 
   return (
-    <div className="min-h-[100dvh] bg-surface flex">
+    <div
+      className="min-h-[100dvh] flex transition-colors"
+      style={{ backgroundColor: activeGroup ? activeTheme.pageBg : '#FAF7FF' }}
+    >
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {navContent}
@@ -509,21 +526,30 @@ export default function StudentModule() {
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Mobile / Status Bar */}
         <header
-          className={`sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-outline-variant px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 ${
-            canInstall ? '' : 'lg:hidden'
-          }`}
+          style={
+            activeGroup
+              ? { backgroundColor: activeTheme.soft, borderColor: activeTheme.border }
+              : undefined
+          }
+          className={`sticky top-0 z-20 backdrop-blur border-b px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 ${
+            activeGroup ? '' : 'bg-surface/95 border-outline-variant'
+          } ${canInstall ? '' : 'lg:hidden'}`}
         >
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-1.5 rounded-lg border border-outline-variant bg-surface-bright text-on-surface"
+              className="lg:hidden p-1.5 rounded-lg border bg-white text-on-surface"
+              style={activeGroup ? { borderColor: activeTheme.border } : undefined}
               aria-label="Open menu"
             >
               <MaterialIcon name="menu" />
             </button>
-            <span className="lg:hidden font-display font-bold text-sm text-primary">
-              g2r2 folks
+            <span
+              className="lg:hidden font-display font-bold text-sm"
+              style={{ color: activeGroup ? activeTheme.dark : '#6D28D9' }}
+            >
+              {activeGroup ? activeGroup.name : 'g2r2 folks'}
             </span>
           </div>
           <PwaBar isOnline={isOnline} canInstall={canInstall} onInstall={promptInstall} />
@@ -660,31 +686,34 @@ export default function StudentModule() {
                         key={group.id}
                         type="button"
                         onClick={() => selectGroup(group.id, 'tasks')}
-                        className="text-left rounded-2xl bg-surface-bright border border-outline-variant p-5 shadow-subtle hover:shadow-md transition group flex flex-col justify-between gap-4 relative overflow-hidden"
+                        style={{
+                          background: theme.cardBg,
+                          borderColor: theme.cardBorder,
+                        }}
+                        className="text-left rounded-2xl border p-5 shadow-subtle hover:shadow-md transition group flex flex-col justify-between gap-4"
                       >
-                        <div
-                          className="h-1.5 w-full absolute top-0 left-0"
-                          style={{ backgroundColor: theme.primary }}
-                        />
-                        <div className="flex items-start justify-between gap-3 pt-1">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-3">
                             <span
-                              className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0"
-                              style={{ backgroundColor: theme.soft, color: theme.primary }}
+                              className="h-11 w-11 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm"
+                              style={{ background: theme.gradient }}
                             >
                               <MaterialIcon name={group.icon} className="text-[22px]" />
                             </span>
                             <div>
-                              <h2 className="font-headline text-lg font-bold text-on-surface">
+                              <h2
+                                className="font-headline text-lg font-bold"
+                                style={{ color: theme.dark }}
+                              >
                                 {group.name}
                               </h2>
                               <div className="flex flex-wrap items-center gap-2 mt-1">
-                                <span className="text-xs text-on-surface-variant tabular-nums">
+                                <span className="text-xs text-slate-700 tabular-nums font-medium">
                                   {memberCount} members
                                 </span>
                                 <span
-                                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                                  style={{ backgroundColor: theme.soft, color: theme.text }}
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/80"
+                                  style={{ color: theme.text }}
                                 >
                                   {theme.name}
                                 </span>
@@ -694,23 +723,29 @@ export default function StudentModule() {
                           <ProgressRing percent={group.progress} />
                         </div>
 
-                        <div className="pt-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="text-on-surface-variant font-medium tabular-nums">
+                        <div
+                          className="pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs"
+                          style={{ borderColor: theme.cardBorder }}
+                        >
+                          <span className="text-slate-700 font-medium tabular-nums">
                             {nextMeetup
                               ? `Next meetup: Dec ${nextMeetup.date.slice(8)} · ${nextMeetup.time}`
                               : 'No upcoming meetups'}
                           </span>
                           <div className="flex items-center gap-2">
                             {pendingTalks > 0 ? (
-                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-secondary-container text-on-secondary-container tabular-nums">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-slate-900 tabular-nums">
                                 {pendingTalks} new talk requests
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-success-container text-on-success-container">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-emerald-800">
                                 All caught up
                               </span>
                             )}
-                            <span className="font-semibold text-primary group-hover:translate-x-0.5 transition">
+                            <span
+                              className="font-bold group-hover:translate-x-0.5 transition"
+                              style={{ color: theme.primary }}
+                            >
                               Open →
                             </span>
                           </div>
@@ -812,21 +847,27 @@ export default function StudentModule() {
 
               {/* 3 Summary Cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setExpandedSection((s) => (s === 'tasks' ? null : 'tasks'))
-                  }
-                  className={`text-left rounded-2xl bg-surface-bright border p-5 shadow-subtle transition ${
-                    expandedSection === 'tasks'
-                      ? 'border-primary ring-2 ring-primary/15'
-                      : 'border-outline-variant hover:border-primary/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="h-10 w-10 rounded-xl bg-accent-cyan-soft text-primary flex items-center justify-center">
-                      <MaterialIcon name="assignment" />
-                    </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedSection((s) => (s === 'tasks' ? null : 'tasks'))
+                    }
+                    style={{
+                      background: activeTheme.cardBg,
+                      borderColor:
+                        expandedSection === 'tasks'
+                          ? activeTheme.primary
+                          : activeTheme.cardBorder,
+                    }}
+                    className="text-left rounded-2xl border p-5 shadow-subtle transition hover:shadow-md"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="h-10 w-10 rounded-xl text-white flex items-center justify-center"
+                        style={{ background: activeTheme.gradient }}
+                      >
+                        <MaterialIcon name="assignment" />
+                      </span>
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface-container-low text-on-surface-variant tabular-nums">
                       {groupTasks.filter((t) => t.type === 'Task').length} Tasks ·{' '}
                       {groupTasks.filter((t) => t.type === 'Test').length} Test
@@ -853,17 +894,23 @@ export default function StudentModule() {
                   onClick={() =>
                     setExpandedSection((s) => (s === 'my-builds' ? null : 'my-builds'))
                   }
-                  className={`text-left rounded-2xl bg-surface-bright border p-5 shadow-subtle transition ${
-                    expandedSection === 'my-builds'
-                      ? 'border-primary ring-2 ring-primary/15'
-                      : 'border-outline-variant hover:border-primary/40'
-                  }`}
+                  style={{
+                    background: activeTheme.cardBg,
+                    borderColor:
+                      expandedSection === 'my-builds'
+                        ? activeTheme.primary
+                        : activeTheme.cardBorder,
+                  }}
+                  className="text-left rounded-2xl border p-5 shadow-subtle transition hover:shadow-md"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="h-10 w-10 rounded-xl bg-secondary-container text-on-secondary-container flex items-center justify-center">
+                    <span
+                      className="h-10 w-10 rounded-xl text-white flex items-center justify-center"
+                      style={{ background: activeTheme.gradient }}
+                    >
                       <MaterialIcon name="rocket_launch" />
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-secondary-container text-on-secondary-container">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-slate-900">
                       My Builds
                     </span>
                   </div>
@@ -878,7 +925,7 @@ export default function StudentModule() {
                       Independent builds you showcased
                     </p>
                   </div>
-                  <div className="mt-3 text-xs font-semibold text-primary">
+                  <div className="mt-3 text-xs font-bold" style={{ color: activeTheme.primary }}>
                     {expandedSection === 'my-builds' ? 'Hide list ↑' : 'View list →'}
                   </div>
                 </button>
@@ -888,17 +935,23 @@ export default function StudentModule() {
                   onClick={() =>
                     setExpandedSection((s) => (s === 'team-builds' ? null : 'team-builds'))
                   }
-                  className={`text-left rounded-2xl bg-surface-bright border p-5 shadow-subtle transition ${
-                    expandedSection === 'team-builds'
-                      ? 'border-primary ring-2 ring-primary/15'
-                      : 'border-outline-variant hover:border-primary/40'
-                  }`}
+                  style={{
+                    background: activeTheme.cardBg,
+                    borderColor:
+                      expandedSection === 'team-builds'
+                        ? activeTheme.primary
+                        : activeTheme.cardBorder,
+                  }}
+                  className="text-left rounded-2xl border p-5 shadow-subtle transition hover:shadow-md"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="h-10 w-10 rounded-xl bg-success-container text-on-success-container flex items-center justify-center">
+                    <span
+                      className="h-10 w-10 rounded-xl text-white flex items-center justify-center"
+                      style={{ background: activeTheme.gradient }}
+                    >
                       <MaterialIcon name="groups" />
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-container text-on-success-container">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-slate-900">
                       Teammates
                     </span>
                   </div>
@@ -913,7 +966,7 @@ export default function StudentModule() {
                       Projects shared by your team
                     </p>
                   </div>
-                  <div className="mt-3 text-xs font-semibold text-primary">
+                  <div className="mt-3 text-xs font-bold" style={{ color: activeTheme.primary }}>
                     {expandedSection === 'team-builds' ? 'Hide list ↑' : 'View list →'}
                   </div>
                 </button>
@@ -1818,7 +1871,14 @@ export default function StudentModule() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-bright/95 backdrop-blur border-t border-outline-variant pb-safe"
+        style={
+          activeGroup
+            ? { backgroundColor: activeTheme.soft, borderColor: activeTheme.border }
+            : undefined
+        }
+        className={`lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur border-t pb-safe ${
+          activeGroup ? '' : 'bg-surface-bright/95 border-outline-variant'
+        }`}
       >
         <div
           className={`grid ${

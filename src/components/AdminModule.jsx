@@ -272,7 +272,7 @@ export default function AdminModule() {
     <div className="flex flex-col h-full bg-white border-r border-admin-outline-variant">
       <div className="p-4 border-b border-admin-outline-variant flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <span className="h-9 w-9 rounded-xl bg-admin-primary text-white flex items-center justify-center">
+          <span className="h-9 w-9 rounded-xl bg-purple-pink-gradient text-white flex items-center justify-center shadow-sm">
             <MaterialIcon name="school" className="text-[20px]" />
           </span>
           <div>
@@ -497,7 +497,7 @@ export default function AdminModule() {
                     <button
                       type="button"
                       onClick={openAddTeam}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-admin-primary text-white text-sm font-semibold hover:bg-admin-primary-container transition shadow-admin-card"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-purple-pink-gradient text-white text-sm font-semibold hover:opacity-95 transition shadow-admin-card"
                     >
                       <MaterialIcon name="add" className="text-[18px]" />
                       Add New Team
@@ -541,76 +541,80 @@ export default function AdminModule() {
                         return (
                           <div
                             key={team.id}
-                            className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card flex flex-col justify-between gap-4 relative overflow-hidden"
+                            style={{
+                              background: theme.cardBg,
+                              borderColor: theme.cardBorder,
+                            }}
+                            className="rounded-2xl border p-5 shadow-admin-card flex flex-col justify-between gap-4 transition hover:shadow-md"
                           >
-                            <div
-                              className="h-1.5 w-full absolute top-0 left-0"
-                              style={{ backgroundColor: theme.primary }}
-                            />
-                            <div className="space-y-3 pt-1">
+                            <div className="space-y-3">
                               <div>
-                                <div className="flex items-center justify-between gap-2 mb-1">
+                                <div className="flex items-center justify-between gap-2 mb-1.5">
                                   <span
-                                    className="px-2 py-0.5 rounded-full text-[10px] font-admin-mono font-bold"
-                                    style={{
-                                      backgroundColor: theme.soft,
-                                      color: theme.text,
-                                    }}
+                                    className="px-2.5 py-0.5 rounded-full text-[10px] font-admin-mono font-bold bg-white/80"
+                                    style={{ color: theme.text }}
                                   >
                                     {team.teamCode || team.id}
                                   </span>
                                   <span
-                                    className="inline-flex items-center gap-1 text-[10px] font-semibold"
-                                    style={{ color: theme.primary }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/75"
+                                    style={{ color: theme.dark }}
                                   >
                                     <span
-                                      className="h-2.5 w-2.5 rounded-full"
+                                      className="h-2 w-2 rounded-full"
                                       style={{ backgroundColor: theme.primary }}
                                     />
                                     {theme.name}
                                   </span>
                                 </div>
-                                <h2 className="font-admin-headline text-base font-bold text-admin-ink">
+                                <h2
+                                  className="font-admin-headline text-base font-bold"
+                                  style={{ color: theme.dark }}
+                                >
                                   {team.name}
                                 </h2>
-                                <p className="text-xs text-admin-ink-variant mt-1 line-clamp-2">
+                                <p className="text-xs text-slate-700 mt-1 line-clamp-2">
                                   {team.description}
                                 </p>
                               </div>
 
                               <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-                                <div>
-                                  <span className="text-admin-outline block text-[11px]">
+                                <div className="rounded-lg bg-white/65 px-2.5 py-1.5">
+                                  <span className="text-slate-500 block text-[10px]">
                                     Team lead
                                   </span>
-                                  <span className="font-semibold text-admin-ink">
+                                  <span className="font-semibold text-slate-900">
                                     {team.leadName}
                                   </span>
                                 </div>
-                                <div>
-                                  <span className="text-admin-outline block text-[11px]">
+                                <div className="rounded-lg bg-white/65 px-2.5 py-1.5">
+                                  <span className="text-slate-500 block text-[10px]">
                                     Students
                                   </span>
-                                  <span className="font-semibold text-admin-ink tabular-nums">
+                                  <span className="font-semibold text-slate-900 tabular-nums">
                                     {roster.length} enrolled
                                   </span>
                                 </div>
                               </div>
                             </div>
 
-                            <div className="pt-3 border-t border-admin-outline-variant flex items-center justify-between gap-2 text-xs">
+                            <div
+                              className="pt-3 border-t flex items-center justify-between gap-2 text-xs"
+                              style={{ borderColor: theme.cardBorder }}
+                            >
                               <button
                                 type="button"
                                 onClick={() => setSelectedTeamId(team.id)}
-                                className="font-semibold text-admin-primary hover:underline"
+                                className="font-bold hover:underline"
+                                style={{ color: theme.primary }}
                               >
-                                View roster
+                                View roster →
                               </button>
                               <div className="flex items-center gap-3">
                                 <button
                                   type="button"
                                   onClick={() => openEditTeam(team)}
-                                  className="font-semibold text-admin-ink-variant hover:text-admin-ink"
+                                  className="font-semibold text-slate-700 hover:text-slate-950"
                                 >
                                   Edit
                                 </button>
@@ -681,29 +685,25 @@ export default function AdminModule() {
                       {(() => {
                         const teamTheme = getTeamTheme(selectedTeam);
                         return (
-                          <div className="rounded-2xl bg-white border border-admin-outline-variant p-6 shadow-admin-card space-y-5 relative overflow-hidden">
-                            <div
-                              className="h-1.5 w-full absolute top-0 left-0"
-                              style={{ backgroundColor: teamTheme.primary }}
-                            />
-                            <div className="flex flex-wrap items-start gap-4 pt-1">
+                          <div
+                            style={{
+                              background: teamTheme.cardBg,
+                              borderColor: teamTheme.cardBorder,
+                            }}
+                            className="rounded-2xl border p-6 shadow-admin-card space-y-5"
+                          >
+                            <div className="flex flex-wrap items-start gap-4">
                               <div className="space-y-1 flex-1 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span
-                                    className="px-2.5 py-0.5 rounded-full text-[11px] font-admin-mono font-bold"
-                                    style={{
-                                      backgroundColor: teamTheme.soft,
-                                      color: teamTheme.text,
-                                    }}
+                                    className="px-2.5 py-0.5 rounded-full text-[11px] font-admin-mono font-bold bg-white/80"
+                                    style={{ color: teamTheme.text }}
                                   >
                                     ID: {selectedTeam.teamCode || selectedTeam.id}
                                   </span>
                                   <span
-                                    className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
-                                    style={{
-                                      backgroundColor: teamTheme.soft,
-                                      color: teamTheme.primary,
-                                    }}
+                                    className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80"
+                                    style={{ color: teamTheme.primary }}
                                   >
                                     Theme: {teamTheme.name}
                                   </span>
@@ -1390,21 +1390,21 @@ export default function AdminModule() {
                 </div>
               </div>
 
-              {/* Excel Bulk Upload Card */}
+              {/* Excel Bulk Upload Bar & List Preview */}
               <div className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="font-admin-headline text-base font-bold text-admin-ink">
                       Upload Student Excel (.xlsx, .xls, .csv)
                     </h2>
-                    <p className="text-xs text-admin-ink-variant">
-                      Required columns: <code className="font-admin-mono">dno</code>,{' '}
+                    <p className="text-xs text-admin-ink-variant mt-0.5">
+                      Columns: <code className="font-admin-mono">dno</code>,{' '}
                       <code className="font-admin-mono">name</code>,{' '}
                       <code className="font-admin-mono">password</code> (optional:{' '}
-                      <code className="font-admin-mono">email</code>). Each D.No is kept unique.
+                      <code className="font-admin-mono">email</code>). Extracted rows appear as a list below.
                     </p>
                   </div>
-                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-admin-navy text-white text-xs font-semibold hover:opacity-90">
+                  <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-purple-pink-gradient text-white text-xs font-semibold hover:opacity-95 shrink-0 shadow-sm">
                     <MaterialIcon name="upload_file" className="text-[17px]" />
                     Choose Excel File
                     <input
@@ -1417,11 +1417,14 @@ export default function AdminModule() {
                 </div>
 
                 {excelRows.length > 0 && (
-                  <div className="space-y-3 pt-2 border-t border-admin-outline-variant">
+                  <div className="space-y-3 pt-3 border-t border-admin-outline-variant">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-admin-ink">
-                        Preview from <span className="font-admin-mono">{excelFileName}</span> (
-                        {excelRows.filter((r) => r.valid).length} valid / {excelRows.length} rows)
+                        Extracted List from{' '}
+                        <span className="font-admin-mono text-admin-primary">
+                          {excelFileName}
+                        </span>{' '}
+                        ({excelRows.filter((r) => r.valid).length} valid of {excelRows.length})
                       </span>
                       <div className="flex items-center gap-2">
                         <button
@@ -1441,54 +1444,52 @@ export default function AdminModule() {
                             setExcelRows([]);
                             setExcelFileName('');
                           }}
-                          className="px-4 py-1.5 rounded-lg bg-admin-primary text-white text-xs font-semibold hover:bg-admin-primary-container"
+                          className="px-4 py-1.5 rounded-lg bg-purple-pink-gradient text-white text-xs font-semibold hover:opacity-95"
                         >
-                          Save to Database
+                          Save All to Database
                         </button>
                       </div>
                     </div>
 
-                    <div className="max-h-60 overflow-auto rounded-xl border border-admin-outline-variant">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-admin-surface-low text-admin-ink-variant uppercase text-[11px]">
-                          <tr>
-                            <th className="px-3 py-2">D.No</th>
-                            <th className="px-3 py-2">Name</th>
-                            <th className="px-3 py-2">Password</th>
-                            <th className="px-3 py-2">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-admin-outline-variant">
-                          {excelRows.map((row, idx) => (
-                            <tr key={`${row.dno}-${idx}`}>
-                              <td className="px-3 py-2 font-admin-mono font-semibold">
-                                {row.dno || '—'}
-                              </td>
-                              <td className="px-3 py-2">{row.name || '—'}</td>
-                              <td className="px-3 py-2 font-admin-mono">
-                                {row.password ? '••••••' : '—'}
-                              </td>
-                              <td className="px-3 py-2">
-                                <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                    row.valid
-                                      ? 'bg-success-container text-on-success-container'
-                                      : 'bg-error-container text-on-error-container'
-                                  }`}
-                                >
-                                  {row.valid ? 'Ready' : 'Missing fields'}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="max-h-64 overflow-y-auto rounded-xl border border-admin-outline-variant divide-y divide-admin-outline-variant bg-admin-surface/40">
+                      {excelRows.map((row, idx) => (
+                        <div
+                          key={`${row.dno}-${idx}`}
+                          className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-white transition"
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <span className="text-[11px] font-admin-mono text-admin-outline w-6 shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-admin-navy-container text-admin-on-navy font-admin-mono font-bold shrink-0">
+                              {row.dno || 'NO-DNO'}
+                            </span>
+                            <span className="font-semibold text-admin-ink truncate">
+                              {row.name || 'Missing name'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="font-admin-mono text-admin-ink-variant">
+                              {row.password ? `Pass: ${row.password}` : 'No password'}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                row.valid
+                                  ? 'bg-success-container text-on-success-container'
+                                  : 'bg-error-container text-on-error-container'
+                              }`}
+                            >
+                              {row.valid ? 'Ready' : 'Invalid'}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Student Directory */}
+              {/* Student Directory (List View) */}
               <div className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="font-admin-headline text-base font-bold text-admin-ink">
@@ -1509,74 +1510,99 @@ export default function AdminModule() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {data.students
-                    .filter((s) => {
-                      const q = userSearch.trim().toLowerCase();
-                      if (!q) return true;
-                      return (
-                        (s.dno || '').toLowerCase().includes(q) ||
-                        s.name.toLowerCase().includes(q) ||
-                        (s.email || '').toLowerCase().includes(q)
-                      );
-                    })
-                    .map((stu) => {
-                      const leadTeam = activeTeams.find(
-                        (t) =>
-                          (stu.dno &&
-                            t.leadDno &&
-                            t.leadDno.toUpperCase() === stu.dno.toUpperCase()) ||
-                          (t.leadEmail &&
-                            stu.email &&
-                            t.leadEmail.toLowerCase() === stu.email.toLowerCase())
-                      );
-                      return (
-                        <div
-                          key={stu.id}
-                          className="rounded-xl border border-admin-outline-variant bg-admin-surface p-4 space-y-2.5"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <span className="inline-block px-2 py-0.5 rounded bg-admin-navy-container text-admin-on-navy text-[10px] font-admin-mono font-bold mb-1">
+                <div className="rounded-xl border border-admin-outline-variant overflow-hidden">
+                  <div className="hidden md:grid md:grid-cols-12 gap-3 px-4 py-2.5 bg-admin-surface-low text-[11px] font-bold uppercase tracking-wider text-admin-ink-variant border-b border-admin-outline-variant">
+                    <div className="col-span-2">D.No</div>
+                    <div className="col-span-3">Name</div>
+                    <div className="col-span-3">Email</div>
+                    <div className="col-span-3">Teams / Lead</div>
+                    <div className="col-span-1 text-right">Action</div>
+                  </div>
+
+                  <div className="divide-y divide-admin-outline-variant">
+                    {data.students
+                      .filter((s) => {
+                        const q = userSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          (s.dno || '').toLowerCase().includes(q) ||
+                          s.name.toLowerCase().includes(q) ||
+                          (s.email || '').toLowerCase().includes(q)
+                        );
+                      })
+                      .map((stu) => {
+                        const leadTeam = activeTeams.find(
+                          (t) =>
+                            (stu.dno &&
+                              t.leadDno &&
+                              t.leadDno.toUpperCase() === stu.dno.toUpperCase()) ||
+                            (t.leadEmail &&
+                              stu.email &&
+                              t.leadEmail.toLowerCase() === stu.email.toLowerCase())
+                        );
+                        return (
+                          <div
+                            key={stu.id}
+                            className="px-4 py-3 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center hover:bg-admin-surface/60 transition text-xs"
+                          >
+                            <div className="md:col-span-2 flex items-center justify-between md:block">
+                              <span className="inline-block px-2 py-0.5 rounded bg-admin-navy-container text-admin-on-navy text-[11px] font-admin-mono font-bold">
                                 {stu.dno || 'NO-DNO'}
                               </span>
-                              <h3 className="text-sm font-bold text-admin-ink truncate">
-                                {stu.name}
-                              </h3>
-                              <p className="text-xs text-admin-ink-variant font-admin-mono truncate">
-                                {stu.email}
-                              </p>
+                              <button
+                                type="button"
+                                onClick={() => deleteStudentUser(stu.id)}
+                                className="md:hidden text-xs font-semibold text-error hover:underline"
+                              >
+                                Remove
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => deleteStudentUser(stu.id)}
-                              className="text-xs font-semibold text-error hover:underline shrink-0"
-                            >
-                              Remove
-                            </button>
-                          </div>
 
-                          <div className="flex flex-wrap gap-1 pt-1">
-                            {leadTeam && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-container text-on-warning-container">
-                                Lead: {leadTeam.name}
-                              </span>
-                            )}
-                            {stu.groupIds.map((gid) => {
-                              const g = activeTeams.find((t) => t.id === gid);
-                              return g ? (
-                                <span
-                                  key={gid}
-                                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-admin-outline-variant text-admin-ink"
-                                >
-                                  {g.name}
+                            <div className="md:col-span-3 font-semibold text-admin-ink truncate">
+                              {stu.name}
+                            </div>
+
+                            <div className="md:col-span-3 font-admin-mono text-admin-ink-variant truncate">
+                              {stu.email}
+                            </div>
+
+                            <div className="md:col-span-3 flex flex-wrap gap-1">
+                              {leadTeam && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-container text-on-warning-container">
+                                  Lead: {leadTeam.name}
                                 </span>
-                              ) : null;
-                            })}
+                              )}
+                              {stu.groupIds.map((gid) => {
+                                const g = activeTeams.find((t) => t.id === gid);
+                                return g ? (
+                                  <span
+                                    key={gid}
+                                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-admin-surface-low border border-admin-outline-variant text-admin-ink"
+                                  >
+                                    {g.name}
+                                  </span>
+                                ) : null;
+                              })}
+                              {!leadTeam && stu.groupIds.length === 0 && (
+                                <span className="text-[11px] text-admin-outline">
+                                  Unassigned
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="hidden md:block md:col-span-1 text-right">
+                              <button
+                                type="button"
+                                onClick={() => deleteStudentUser(stu.id)}
+                                className="text-xs font-semibold text-error hover:underline"
+                              >
+                                Remove
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                  </div>
                 </div>
               </div>
             </div>

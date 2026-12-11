@@ -40,12 +40,16 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* 3D Motion Thin Orange & Blue Lines Background for Sign In */
+/* 3D Motion Thin Purple & Pink Lines Background for Sign In */
+.bg-purple-pink-gradient {
+  background: linear-gradient(135deg, #6d28d9 0%, #db2777 100%);
+}
+
 .auth-3d-stage {
   position: relative;
-  background: radial-gradient(circle at 18% 18%, rgba(228, 106, 42, 0.14), transparent 42%),
-    radial-gradient(circle at 82% 20%, rgba(115, 194, 251, 0.18), transparent 46%),
-    linear-gradient(155deg, #060e24 0%, #0b193c 52%, #08122b 100%);
+  background: radial-gradient(circle at 16% 18%, rgba(236, 72, 153, 0.24), transparent 44%),
+    radial-gradient(circle at 84% 22%, rgba(139, 92, 246, 0.28), transparent 48%),
+    linear-gradient(145deg, #1d0938 0%, #3b0d54 50%, #500d48 100%);
   perspective: 950px;
 }
 
@@ -55,8 +59,8 @@
   transform-style: preserve-3d;
   transform: rotateX(64deg) rotateZ(-14deg) translateZ(-40px);
   background-image:
-    linear-gradient(to right, rgba(115, 194, 251, 0.22) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(228, 106, 42, 0.22) 1px, transparent 1px);
+    linear-gradient(to right, rgba(192, 132, 252, 0.24) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 114, 182, 0.24) 1px, transparent 1px);
   background-size: 64px 64px;
   mask-image: radial-gradient(ellipse 75% 65% at 50% 52%, #000 35%, transparent 100%);
   animation: authGridDrift 18s linear infinite;
@@ -76,7 +80,7 @@
   position: absolute;
   height: 1px;
   border-radius: 9999px;
-  opacity: 0.75;
+  opacity: 0.78;
   will-change: transform, opacity;
 }
 
@@ -84,20 +88,20 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(228, 106, 42, 0.85) 50%,
+    rgba(244, 114, 182, 0.92) 50%,
     transparent 100%
   );
-  box-shadow: 0 0 10px rgba(228, 106, 42, 0.35);
+  box-shadow: 0 0 12px rgba(236, 72, 153, 0.45);
 }
 
 .auth-line-blue {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(115, 194, 251, 0.9) 50%,
+    rgba(192, 132, 252, 0.92) 50%,
     transparent 100%
   );
-  box-shadow: 0 0 10px rgba(115, 194, 251, 0.35);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.45);
 }
 
 .auth-line-1 {

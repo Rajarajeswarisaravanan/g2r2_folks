@@ -19,7 +19,7 @@ import {
   INITIAL_WIKI_PROPOSALS,
 } from '../data/seedData';
 
-const STORAGE_KEY = 'g2r2_folks_pwa_state_v6';
+const STORAGE_KEY = 'g2r2_folks_pwa_state_v7';
 const LEGACY_APP_STATE_ID = 'default_cohort';
 
 const ARRAY_COLLECTIONS = [
