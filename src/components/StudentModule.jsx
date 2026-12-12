@@ -325,11 +325,12 @@ export default function StudentModule() {
       >
         <div className="flex items-center gap-2.5">
           <span
-            className="h-9 w-9 rounded-xl text-white flex items-center justify-center shadow-sm"
+            className="h-9 w-9 rounded-xl flex items-center justify-center shadow-sm"
             style={{
               background: activeGroup
                 ? activeTheme.gradient
                 : 'linear-gradient(135deg, #6D28D9 0%, #DB2777 100%)',
+              color: activeGroup ? activeTheme.onPrimary || '#FFFFFF' : '#FFFFFF',
             }}
           >
             <MaterialIcon name="track_changes" className="text-[20px]" />
@@ -373,9 +374,9 @@ export default function StudentModule() {
           >
             <span
               className="text-[10px] uppercase tracking-wider font-semibold block"
-              style={{ color: activeTheme.primary }}
+              style={{ color: activeTheme.dark }}
             >
-              Active Group · {activeTheme.name}
+              Active Group
             </span>
             <span
               className="text-xs font-semibold truncate block"
@@ -394,7 +395,7 @@ export default function StudentModule() {
           }}
           style={
             studentPage === 'overview' && activeGroup
-              ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' }
+              ? { backgroundColor: activeTheme.primary, color: activeTheme.onPrimary || '#FFFFFF' }
               : undefined
           }
           className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
@@ -423,7 +424,7 @@ export default function StudentModule() {
               }}
               style={
                 studentPage === 'tasks'
-                  ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' }
+                  ? { backgroundColor: activeTheme.primary, color: activeTheme.onPrimary || '#FFFFFF' }
                   : undefined
               }
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
@@ -444,7 +445,7 @@ export default function StudentModule() {
               }}
               style={
                 studentPage === 'hub'
-                  ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' }
+                  ? { backgroundColor: activeTheme.primary, color: activeTheme.onPrimary || '#FFFFFF' }
                   : undefined
               }
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
@@ -467,7 +468,7 @@ export default function StudentModule() {
           }}
           style={
             studentPage === 'wiki' && activeGroup
-              ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' }
+              ? { backgroundColor: activeTheme.primary, color: activeTheme.onPrimary || '#FFFFFF' }
               : undefined
           }
           className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
@@ -486,8 +487,11 @@ export default function StudentModule() {
       <div className="p-3 border-t border-outline-variant space-y-2.5">
         <div className="flex items-center gap-2.5 px-2 py-1.5">
           <div
-            className="h-9 w-9 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
-            style={{ backgroundColor: activeGroup ? activeTheme.primary : '#0B193C' }}
+            className="h-9 w-9 rounded-full text-xs font-bold flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: activeGroup ? activeTheme.primary : '#0B193C',
+              color: activeGroup ? activeTheme.onPrimary || '#FFFFFF' : '#FFFFFF',
+            }}
           >
             {currentStudent?.initials}
           </div>
@@ -869,7 +873,7 @@ export default function StudentModule() {
                 <button
                   type="button"
                   onClick={() => setShowcaseOpen(true)}
-                  style={{ backgroundColor: activeTheme.primary, color: '#FFFFFF' }}
+                  style={{ backgroundColor: activeTheme.primary, color: activeTheme.onPrimary || '#FFFFFF' }}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold hover:opacity-90 transition shadow-subtle"
                 >
                   <MaterialIcon name="rocket_launch" className="text-[18px]" />
@@ -895,8 +899,11 @@ export default function StudentModule() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="h-10 w-10 rounded-xl text-white flex items-center justify-center"
-                        style={{ background: activeTheme.gradient }}
+                        className="h-10 w-10 rounded-xl flex items-center justify-center"
+                        style={{
+                          background: activeTheme.gradient,
+                          color: activeTheme.onPrimary || '#FFFFFF',
+                        }}
                       >
                         <MaterialIcon name="assignment" />
                       </span>
@@ -937,8 +944,11 @@ export default function StudentModule() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="h-10 w-10 rounded-xl text-white flex items-center justify-center"
-                      style={{ background: activeTheme.gradient }}
+                      className="h-10 w-10 rounded-xl flex items-center justify-center"
+                      style={{
+                        background: activeTheme.gradient,
+                        color: activeTheme.onPrimary || '#FFFFFF',
+                      }}
                     >
                       <MaterialIcon name="rocket_launch" />
                     </span>
@@ -957,7 +967,7 @@ export default function StudentModule() {
                       Independent builds you showcased
                     </p>
                   </div>
-                  <div className="mt-3 text-xs font-bold" style={{ color: activeTheme.primary }}>
+                  <div className="mt-3 text-xs font-bold" style={{ color: activeTheme.dark }}>
                     {expandedSection === 'my-builds' ? 'Hide list ↑' : 'View list →'}
                   </div>
                 </button>
@@ -978,8 +988,11 @@ export default function StudentModule() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="h-10 w-10 rounded-xl text-white flex items-center justify-center"
-                      style={{ background: activeTheme.gradient }}
+                      className="h-10 w-10 rounded-xl flex items-center justify-center"
+                      style={{
+                        background: activeTheme.gradient,
+                        color: activeTheme.onPrimary || '#FFFFFF',
+                      }}
                     >
                       <MaterialIcon name="groups" />
                     </span>
@@ -998,7 +1011,7 @@ export default function StudentModule() {
                       Projects shared by your team
                     </p>
                   </div>
-                  <div className="mt-3 text-xs font-bold" style={{ color: activeTheme.primary }}>
+                  <div className="mt-3 text-xs font-bold" style={{ color: activeTheme.dark }}>
                     {expandedSection === 'team-builds' ? 'Hide list ↑' : 'View list →'}
                   </div>
                 </button>

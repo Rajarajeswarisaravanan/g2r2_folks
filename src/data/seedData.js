@@ -18,7 +18,7 @@ export const ALL_TEAM_CATALOG = [
     leadName: 'Sneha Iyer',
     leadEmail: 'sneha.iyer@g2r2.edu',
     temporaryPassword: 'lead123',
-    themeColor: 'cobalt',
+    themeColor: 'royal',
     description:
       'Build responsive React frontends, REST/GraphQL APIs, and end-to-end deployed web apps.',
     icon: 'code',
@@ -34,7 +34,7 @@ export const ALL_TEAM_CATALOG = [
     leadName: 'Rohan Verma',
     leadEmail: 'rohan.verma@g2r2.edu',
     temporaryPassword: 'lead123',
-    themeColor: 'cyan',
+    themeColor: 'mint',
     description:
       'Master containers, CI/CD pipelines, serverless architectures, and cloud deployment.',
     icon: 'cloud',
@@ -50,7 +50,7 @@ export const ALL_TEAM_CATALOG = [
     leadName: 'Aarav Mehta',
     leadEmail: 'aarav.mehta@g2r2.edu',
     temporaryPassword: 'lead123',
-    themeColor: 'violet',
+    themeColor: 'purple',
     description:
       'Design ML models, LLM prompt evaluation harnesses, and applied RAG prototypes.',
     icon: 'psychology',
@@ -66,7 +66,7 @@ export const ALL_TEAM_CATALOG = [
     leadName: 'Neha Kulkarni',
     leadEmail: 'neha.kulkarni@g2r2.edu',
     temporaryPassword: 'lead123',
-    themeColor: 'rose',
+    themeColor: 'crimson',
     description:
       'Practice threat modeling, OWASP hardening, network defense, and CTF security labs.',
     icon: 'security',

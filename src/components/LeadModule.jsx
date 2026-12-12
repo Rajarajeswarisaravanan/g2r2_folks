@@ -251,8 +251,8 @@ export default function LeadModule() {
       >
         <div className="flex items-center gap-2.5">
           <span
-            className="h-9 w-9 rounded-xl text-white flex items-center justify-center shadow-sm"
-            style={{ background: leadTheme.gradient }}
+            className="h-9 w-9 rounded-xl flex items-center justify-center shadow-sm"
+            style={{ background: leadTheme.gradient, color: leadTheme.onPrimary || '#FFFFFF' }}
           >
             <MaterialIcon name="track_changes" className="text-[20px]" />
           </span>
@@ -262,7 +262,7 @@ export default function LeadModule() {
             </span>
             <span
               className="text-[10px] font-bold tracking-wider uppercase"
-              style={{ color: leadTheme.primary }}
+              style={{ color: leadTheme.dark }}
             >
               LEAD SPACE
             </span>
@@ -290,7 +290,7 @@ export default function LeadModule() {
             }}
             style={
               leadPage === item.id
-                ? { background: leadTheme.gradient, color: '#FFFFFF' }
+                ? { background: leadTheme.gradient, color: leadTheme.onPrimary || '#FFFFFF' }
                 : undefined
             }
             className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
@@ -309,7 +309,7 @@ export default function LeadModule() {
           style={{ borderColor: leadTheme.border }}
         >
           <span className="text-[10px] font-bold uppercase tracking-wider text-outline block mb-1.5">
-            MANAGED GROUP · {leadTheme.name}
+            MANAGED GROUP
           </span>
           <div
             className="rounded-lg border px-3 py-2 text-xs font-semibold"
@@ -330,8 +330,8 @@ export default function LeadModule() {
       >
         <div className="flex items-center gap-2.5 px-2 py-1.5">
           <div
-            className="h-9 w-9 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
-            style={{ background: leadTheme.gradient }}
+            className="h-9 w-9 rounded-full text-xs font-bold flex items-center justify-center shrink-0"
+            style={{ background: leadTheme.gradient, color: leadTheme.onPrimary || '#FFFFFF' }}
           >
             {(leadGroup?.leadName || 'TL')
               .split(/\s+/)
@@ -497,7 +497,7 @@ export default function LeadModule() {
                       setLeadPage('tasks');
                       setCreateTaskOpen(true);
                     }}
-                    style={{ backgroundColor: leadTheme.primary, color: '#FFFFFF' }}
+                    style={{ backgroundColor: leadTheme.primary, color: leadTheme.onPrimary || '#FFFFFF' }}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold hover:opacity-90 transition"
                   >
                     <MaterialIcon name="add" className="text-[18px]" />
@@ -508,16 +508,17 @@ export default function LeadModule() {
 
               {/* Greeting Card */}
               <div
-                className="rounded-2xl text-white p-6 flex flex-wrap items-center justify-between gap-4"
+                className="rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4"
                 style={{
-                  background: `linear-gradient(135deg, ${leadTheme.dark} 0%, ${leadTheme.primary} 100%)`,
+                  background: leadTheme.gradient,
+                  color: leadTheme.onPrimary || '#FFFFFF',
                 }}
               >
                 <div className="space-y-1.5 max-w-xl">
                   <h2 className="font-headline text-xl font-bold">
                     Your team is making steady progress
                   </h2>
-                  <p className="text-sm text-slate-200">
+                  <p className="text-sm opacity-90">
                     {groupMembers.length} active members in {leadGroup?.name}. Take a look
                     at what needs a gentle check-in today.
                   </p>
@@ -542,8 +543,8 @@ export default function LeadModule() {
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className="h-9 w-9 rounded-xl text-white flex items-center justify-center"
-                      style={{ background: leadTheme.gradient }}
+                      className="h-9 w-9 rounded-xl flex items-center justify-center"
+                      style={{ background: leadTheme.gradient, color: leadTheme.onPrimary || '#FFFFFF' }}
                     >
                       <MaterialIcon name="fact_check" />
                     </span>
@@ -606,8 +607,8 @@ export default function LeadModule() {
                 >
                   <div className="space-y-2">
                     <span
-                      className="h-9 w-9 rounded-xl text-white flex items-center justify-center"
-                      style={{ background: leadTheme.gradient }}
+                      className="h-9 w-9 rounded-xl flex items-center justify-center"
+                      style={{ background: leadTheme.gradient, color: leadTheme.onPrimary || '#FFFFFF' }}
                     >
                       <MaterialIcon name="auto_stories" />
                     </span>

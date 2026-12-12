@@ -618,7 +618,7 @@ export default function AdminModule() {
                                 type="button"
                                 onClick={() => setSelectedTeamId(team.id)}
                                 className="font-bold hover:underline"
-                                style={{ color: theme.primary }}
+                                style={{ color: theme.dark }}
                               >
                                 View roster →
                               </button>
@@ -1196,7 +1196,7 @@ export default function AdminModule() {
                                   <button
                                     type="button"
                                     onClick={() => acceptTalkUp(t.id)}
-                                    style={{ backgroundColor: theme.primary, color: '#FFFFFF' }}
+                                    style={{ backgroundColor: theme.primary, color: theme.onPrimary || '#FFFFFF' }}
                                     className="px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90"
                                   >
                                     Accept
@@ -1381,7 +1381,7 @@ export default function AdminModule() {
                                 <button
                                   type="button"
                                   onClick={() => acceptTalkUp(t.id)}
-                                  style={{ backgroundColor: theme.primary, color: '#FFFFFF' }}
+                                  style={{ backgroundColor: theme.primary, color: theme.onPrimary || '#FFFFFF' }}
                                   className="px-4 py-2 rounded-lg text-xs font-semibold hover:opacity-90 transition"
                                 >
                                   Accept
@@ -1392,7 +1392,7 @@ export default function AdminModule() {
                               <button
                                 type="button"
                                 onClick={() => completeTalkUp(t.id)}
-                                style={{ backgroundColor: theme.primary, color: '#FFFFFF' }}
+                                style={{ backgroundColor: theme.primary, color: theme.onPrimary || '#FFFFFF' }}
                                 className="px-4 py-2 rounded-lg text-xs font-semibold hover:opacity-90 transition"
                               >
                                 Mark Completed
@@ -1431,7 +1431,7 @@ export default function AdminModule() {
                             <div className="flex items-center justify-between gap-2">
                               <span
                                 className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
-                                style={{ backgroundColor: theme.primary, color: '#FFFFFF' }}
+                                style={{ backgroundColor: theme.primary, color: theme.onPrimary || '#FFFFFF' }}
                               >
                                 Upcoming
                               </span>
@@ -1473,7 +1473,7 @@ export default function AdminModule() {
                                 href={m.meetingLink}
                                 target="_blank"
                                 rel="noreferrer"
-                                style={{ backgroundColor: theme.primary, color: '#FFFFFF' }}
+                                style={{ backgroundColor: theme.primary, color: theme.onPrimary || '#FFFFFF' }}
                                 className="px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90"
                               >
                                 Join meeting
