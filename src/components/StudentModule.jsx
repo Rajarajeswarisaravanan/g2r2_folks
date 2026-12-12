@@ -147,6 +147,10 @@ export default function StudentModule() {
   const [talkSpeaker, setTalkSpeaker] = useState('');
   const [talkReason, setTalkReason] = useState('');
 
+  // Jobs states
+  const [jobSearch, setJobSearch] = useState('');
+  const [jobTypeFilter, setJobTypeFilter] = useState('All');
+
   const activeTheme = getTeamTheme(activeGroup);
   const studentActor = {
     id: currentStudent?.id || 'student',
@@ -224,10 +228,71 @@ export default function StudentModule() {
     [data.builds, activeGroupId, currentStudent]
   );
 
+  const teamPublishedProjects = useMemo(() => {
+    if (!activeGroupId) return [];
+    const subItems = (data.submissions || [])
+      .filter(
+        (s) =>
+          s.groupId === activeGroupId &&
+          s.studentId !== currentStudent?.id &&
+          ['Completed', 'Approved', 'Submitted'].includes(s.status)
+      )
+      .map((s) => {
+        const taskObj = data.tasks.find((t) => t.id === s.taskId);
+        return {
+          id: `sub-${s.id}`,
+          memberName: s.studentName || 'Teammate',
+          memberInitials: s.studentInitials || 'TM',
+          title: taskObj?.title || 'Team Project',
+          typeLabel: taskObj?.type || 'Task Submission',
+          date: s.submittedAt || '',
+          evidenceLink: s.link || '',
+          evidenceFiles: Array.isArray(s.images) ? s.images : [],
+          evidenceNotes: s.notes || '',
+        };
+      });
+
+    const buildItems = teamBuilds.map((b) => ({
+      id: `bld-${b.id}`,
+      memberName: b.studentName || 'Teammate',
+      memberInitials: (b.studentName || 'T')
+        .split(/\s+/)
+        .map((p) => p[0] || '')
+        .join('')
+        .slice(0, 2)
+        .toUpperCase(),
+      title: b.title,
+      typeLabel: b.techStack || 'Showcase Build',
+      date: b.date || '',
+      evidenceLink: b.link || '',
+      evidenceFiles: [],
+      evidenceNotes: '',
+    }));
+
+    return [...subItems, ...buildItems];
+  }, [data.submissions, data.tasks, teamBuilds, activeGroupId, currentStudent]);
+
   const groupJobs = useMemo(
-    () => data.jobs.filter((j) => j.groupId === activeGroupId),
-    [data.jobs, activeGroupId]
+    () =>
+      activeGroupId
+        ? data.jobs.filter((j) => j.groupId === activeGroupId)
+        : data.jobs.filter((j) => studentGroupIdSet.has(j.groupId)),
+    [data.jobs, activeGroupId, studentGroupIdSet]
   );
+
+  const filteredJobs = useMemo(() => {
+    const q = jobSearch.trim().toLowerCase();
+    return groupJobs.filter((job) => {
+      if (jobTypeFilter !== 'All' && job.type !== jobTypeFilter) return false;
+      if (!q) return true;
+      return (
+        job.title.toLowerCase().includes(q) ||
+        job.company.toLowerCase().includes(q) ||
+        (job.location || '').toLowerCase().includes(q) ||
+        (job.skills || []).some((sk) => sk.toLowerCase().includes(q))
+      );
+    });
+  }, [groupJobs, jobSearch, jobTypeFilter]);
 
   const groupMeetups = useMemo(
     () => data.meetups.filter((m) => m.groupId === activeGroupId),
@@ -449,6 +514,29 @@ export default function StudentModule() {
             </button>
           </>
         )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setStudentPage('jobs');
+            setMobileNavOpen(false);
+          }}
+          style={
+            studentPage === 'jobs' && activeGroup
+              ? { backgroundColor: activeTheme.primary, color: activeTheme.onPrimary || '#FFFFFF' }
+              : undefined
+          }
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
+            studentPage === 'jobs'
+              ? activeGroup
+                ? 'shadow-sm'
+                : 'bg-primary text-on-primary shadow-sm'
+              : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+          }`}
+        >
+          <MaterialIcon name="work" className="text-[19px]" />
+          Jobs
+        </button>
 
         <button
           type="button"
@@ -992,7 +1080,7 @@ export default function StudentModule() {
                   </div>
                   <div className="mt-4">
                     <span className="font-mono text-2xl font-bold text-on-surface tabular-nums">
-                      {teamBuilds.length}
+                      {teamPublishedProjects.length}
                     </span>
                     <h3 className="font-headline text-base font-semibold text-on-surface mt-0.5">
                       Team Published Projects
@@ -1164,12 +1252,12 @@ export default function StudentModule() {
                 </section>
               )}
 
-              {/* Expanded Section: Team Published Projects */}
+              {/* Expanded Section: Team Published Projects (List View) */}
               {expandedSection === 'team-builds' && (
                 <section className="rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3 animate-surface-enter">
                   <div className="flex items-center justify-between">
                     <h2 className="font-headline text-lg font-bold text-on-surface">
-                      Team Published Projects
+                      Team Published Projects ({teamPublishedProjects.length})
                     </h2>
                     <button
                       type="button"
@@ -1180,99 +1268,104 @@ export default function StudentModule() {
                       <MaterialIcon name="close" className="text-[17px]" />
                     </button>
                   </div>
-                  <div className="space-y-2.5">
-                    {teamBuilds.map((b) => (
-                      <div
-                        key={b.id}
-                        className="rounded-xl border border-outline-variant bg-surface p-4 flex flex-wrap items-center justify-between gap-3"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-                            <span className="font-semibold text-on-surface">
-                              {b.studentName}
-                            </span>
-                            <span>·</span>
-                            <span className="tabular-nums">{b.date}</span>
-                          </div>
-                          <h3 className="font-headline text-sm font-bold text-on-surface mt-0.5">
-                            {b.title}
-                          </h3>
-                          <p className="text-xs text-on-surface-variant mt-0.5">
-                            {b.techStack}
-                          </p>
-                        </div>
-                        {b.link && (
-                          <a
-                            href={b.link}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-3 py-1.5 rounded-lg bg-accent-cyan-soft text-primary text-xs font-semibold hover:bg-brand-sky/30"
-                          >
-                            View Build ↗
-                          </a>
-                        )}
+                  {teamPublishedProjects.length === 0 ? (
+                    <p className="text-sm text-on-surface-variant">
+                      No projects published by teammates yet.
+                    </p>
+                  ) : (
+                    <div className="rounded-xl border border-outline-variant overflow-hidden">
+                      <div className="hidden md:grid md:grid-cols-12 gap-3 px-4 py-2.5 bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant">
+                        <div className="col-span-3">Team Member</div>
+                        <div className="col-span-4">Project Title</div>
+                        <div className="col-span-5">Project Evidence</div>
                       </div>
-                    ))}
-                  </div>
-                </section>
-              )}
+                      <div className="divide-y divide-outline-variant">
+                        {teamPublishedProjects.map((item) => {
+                          const hasEvidence =
+                            Boolean(item.evidenceLink) ||
+                            item.evidenceFiles.length > 0 ||
+                            Boolean(item.evidenceNotes);
+                          return (
+                            <div
+                              key={item.id}
+                              className="px-4 py-3.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 items-start bg-surface hover:bg-surface-bright transition text-xs"
+                            >
+                              <div className="md:col-span-3 flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className="h-7 w-7 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0"
+                                  style={{
+                                    background: activeTheme.gradient,
+                                    color: activeTheme.onPrimary || '#FFFFFF',
+                                  }}
+                                >
+                                  {item.memberInitials}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-on-surface truncate">
+                                    {item.memberName}
+                                  </p>
+                                  {item.date && (
+                                    <p className="text-[11px] font-mono text-outline">
+                                      {item.date}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
 
-              {/* Trending in your field (fed by Lead Jobs module) */}
-              {groupJobs.length > 0 && (
-                <section className="rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h2 className="font-headline text-base font-bold text-on-surface">
-                        Trending in your field
-                      </h2>
-                      <p className="text-xs text-on-surface-variant">
-                        Live roles curated by your Team Lead in {activeGroup.name}
-                      </p>
-                    </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-accent-cyan-soft text-primary tabular-nums">
-                      {groupJobs.length} roles
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {groupJobs.map((job) => (
-                      <div
-                        key={job.id}
-                        className="rounded-xl border border-outline-variant bg-surface p-3.5 flex flex-col justify-between gap-2.5"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-secondary">
-                              {job.company}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container-low text-on-surface-variant">
-                              {job.type}
-                            </span>
-                          </div>
-                          <h3 className="font-headline text-sm font-bold text-on-surface mt-1">
-                            {job.title}
-                          </h3>
-                          <div className="flex flex-wrap gap-1 mt-2">
-                            {job.skills.slice(0, 3).map((sk) => (
-                              <span
-                                key={sk}
-                                className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent-cyan-soft text-primary"
-                              >
-                                {sk}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                        <a
-                          href={job.link}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs font-semibold text-primary hover:underline"
-                        >
-                          Apply link →
-                        </a>
+                              <div className="md:col-span-4 min-w-0">
+                                <p className="font-headline text-sm font-bold text-on-surface break-words">
+                                  {item.title}
+                                </p>
+                                <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">
+                                  {item.typeLabel}
+                                </p>
+                              </div>
+
+                              <div className="md:col-span-5 space-y-1.5 min-w-0">
+                                {!hasEvidence ? (
+                                  <span className="text-[11px] text-outline italic">
+                                    No evidence attached
+                                  </span>
+                                ) : (
+                                  <>
+                                    {item.evidenceLink && (
+                                      <a
+                                        href={item.evidenceLink}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 font-semibold text-primary hover:underline break-all"
+                                      >
+                                        <span>{item.evidenceLink}</span>
+                                        <span className="shrink-0">↗</span>
+                                      </a>
+                                    )}
+                                    {item.evidenceFiles.length > 0 && (
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {item.evidenceFiles.map((f, idx) => (
+                                          <span
+                                            key={idx}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container-low border border-outline-variant text-[11px] font-mono text-on-surface"
+                                          >
+                                            <MaterialIcon name="attach_file" className="text-[13px]" />
+                                            {f.name} ({f.sizeKb} KB)
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                    {item.evidenceNotes && (
+                                      <p className="text-xs text-on-surface-variant">
+                                        {item.evidenceNotes}
+                                      </p>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  )}
                 </section>
               )}
             </div>
@@ -1483,7 +1576,173 @@ export default function StudentModule() {
             </div>
           )}
 
-          {/* SCREEN 2D: GLOBAL WIKI */}
+          {/* SCREEN 2D: JOBS (SEPARATE PAGE IN SIDE MENU) */}
+          {studentPage === 'jobs' && (
+            <div className="space-y-6 animate-surface-enter">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                      Jobs &amp; Opportunities
+                    </h1>
+                    {activeGroup && (
+                      <GroupSwitcherChip
+                        groups={studentGroups}
+                        activeGroup={activeGroup}
+                        onSelectGroup={(id) => selectGroup(id, 'jobs')}
+                        onAllGroups={() => clearGroupToOverview(false)}
+                      />
+                    )}
+                  </div>
+                  <p className="text-sm text-on-surface-variant">
+                    {activeGroup
+                      ? `Curated roles for ${activeGroup.name}`
+                      : 'Curated roles across your teams'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:w-64">
+                    <MaterialIcon
+                      name="search"
+                      className="text-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2"
+                    />
+                    <input
+                      type="search"
+                      value={jobSearch}
+                      onChange={(e) => setJobSearch(e.target.value)}
+                      placeholder="Search roles, companies, skills"
+                      className="w-full rounded-lg border border-outline-variant bg-surface-bright pl-9 pr-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {['All', 'Internship', 'Full-time', 'Contract'].map((tp) => (
+                  <button
+                    key={tp}
+                    type="button"
+                    onClick={() => setJobTypeFilter(tp)}
+                    style={
+                      jobTypeFilter === tp && activeGroup
+                        ? {
+                            backgroundColor: activeTheme.primary,
+                            color: activeTheme.onPrimary || '#FFFFFF',
+                          }
+                        : undefined
+                    }
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                      jobTypeFilter === tp
+                        ? activeGroup
+                          ? 'shadow-sm'
+                          : 'bg-primary text-on-primary shadow-sm'
+                        : 'bg-surface-bright border border-outline-variant text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    {tp}
+                  </button>
+                ))}
+              </div>
+
+              {filteredJobs.length === 0 ? (
+                <div className="rounded-2xl bg-surface-bright border border-outline-variant p-10 text-center space-y-2">
+                  <MaterialIcon name="work_outline" className="text-[32px] text-outline" />
+                  <p className="text-sm font-semibold text-on-surface">
+                    No matching job postings right now
+                  </p>
+                  <p className="text-xs text-on-surface-variant">
+                    Check back soon when your Team Lead adds roles for your track.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredJobs.map((job) => {
+                    const jobTeam = studentGroups.find((g) => g.id === job.groupId);
+                    const theme = getTeamTheme(jobTeam || activeGroup);
+                    return (
+                      <div
+                        key={job.id}
+                        style={{
+                          background: theme.cardBg,
+                          borderColor: theme.cardBorder,
+                        }}
+                        className="rounded-2xl border p-5 shadow-subtle flex flex-col justify-between gap-4"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className="text-xs font-bold"
+                              style={{ color: theme.dark }}
+                            >
+                              {job.company}
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/85 text-slate-800">
+                              {job.type}
+                            </span>
+                          </div>
+                          <h2
+                            className="font-headline text-base font-bold"
+                            style={{ color: theme.dark }}
+                          >
+                            {job.title}
+                          </h2>
+                          {job.location && (
+                            <p className="text-xs text-slate-700 inline-flex items-center gap-1">
+                              <MaterialIcon name="location_on" className="text-[14px]" />
+                              {job.location}
+                            </p>
+                          )}
+                          {job.description && (
+                            <p className="text-xs text-slate-700 leading-relaxed">
+                              {job.description}
+                            </p>
+                          )}
+                          {(job.skills || []).length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {job.skills.map((sk) => (
+                                <span
+                                  key={sk}
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/85 text-slate-800"
+                                >
+                                  {sk}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div
+                          className="pt-3 border-t flex items-center justify-between gap-2"
+                          style={{ borderColor: theme.cardBorder }}
+                        >
+                          <span className="text-[11px] font-semibold text-slate-600 truncate">
+                            {jobTeam?.name || activeGroup?.name || ''}
+                          </span>
+                          {job.link && (
+                            <a
+                              href={job.link}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{
+                                backgroundColor: theme.primary,
+                                color: theme.onPrimary || '#FFFFFF',
+                              }}
+                              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 shrink-0"
+                            >
+                              Apply ↗
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SCREEN 2E: GLOBAL WIKI */}
           {studentPage === 'wiki' && <GlobalWikiSection currentActor={studentActor} />}
         </main>
       </div>
@@ -1707,7 +1966,7 @@ export default function StudentModule() {
       >
         <div
           className={`grid ${
-            activeGroup ? 'grid-cols-5' : 'grid-cols-3'
+            activeGroup ? 'grid-cols-6' : 'grid-cols-4'
           } max-w-lg mx-auto`}
         >
           <button
@@ -1773,6 +2032,30 @@ export default function StudentModule() {
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => setStudentPage('jobs')}
+            style={
+              studentPage === 'jobs' && activeGroup
+                ? { color: activeTheme.primary }
+                : undefined
+            }
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
+              studentPage === 'jobs'
+                ? activeGroup
+                  ? ''
+                  : 'text-primary'
+                : 'text-on-surface-variant'
+            }`}
+          >
+            <MaterialIcon
+              name="work"
+              filled={studentPage === 'jobs'}
+              className="text-[20px]"
+            />
+            <span>Jobs</span>
+          </button>
 
           <button
             type="button"
