@@ -645,16 +645,16 @@ export default function StudentModule() {
           <PwaBar isOnline={isOnline} canInstall={canInstall} onInstall={promptInstall} />
         </header>
 
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 max-w-6xl w-full mx-auto space-y-4 sm:space-y-5">
           {/* SCREEN 2A: OVERVIEW (MY GROUPS) */}
           {studentPage === 'overview' && (
-            <div className="space-y-6 animate-surface-enter">
-              <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-4 sm:space-y-5 animate-surface-enter">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                  <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                     My Groups
                   </h1>
-                  <p className="text-sm text-on-surface-variant mt-1">
+                  <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">
                     Select a group to open its workspace, progress, and hub
                   </p>
                 </div>
@@ -774,7 +774,7 @@ export default function StudentModule() {
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   {studentGroups.map((group) => {
                     const memberCount = data.students.filter((s) =>
                       s.groupIds.includes(group.id)
@@ -796,25 +796,25 @@ export default function StudentModule() {
                           background: theme.cardBg,
                           borderColor: theme.cardBorder,
                         }}
-                        className="text-left rounded-2xl border p-5 shadow-subtle hover:shadow-md transition group flex flex-col justify-between gap-4"
+                        className="text-left rounded-xl border p-3.5 sm:p-4 shadow-subtle hover:shadow-md transition group flex flex-col justify-between gap-3"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-3">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-start gap-2.5 min-w-0">
                             <span
-                              className="h-11 w-11 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm"
+                              className="h-9 w-9 rounded-lg text-white flex items-center justify-center shrink-0 shadow-sm"
                               style={{ background: theme.gradient }}
                             >
-                              <MaterialIcon name={group.icon} className="text-[22px]" />
+                              <MaterialIcon name={group.icon} className="text-[18px]" />
                             </span>
-                            <div>
+                            <div className="min-w-0">
                               <h2
-                                className="font-headline text-lg font-bold"
+                                className="font-headline text-sm sm:text-base font-bold truncate"
                                 style={{ color: theme.dark }}
                               >
                                 {group.name}
                               </h2>
-                              <div className="flex flex-wrap items-center gap-2 mt-1">
-                                <span className="text-xs text-slate-700 tabular-nums font-medium">
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                <span className="text-[11px] text-slate-700 tabular-nums font-medium">
                                   {memberCount} members
                                 </span>
                                 <span
@@ -829,7 +829,7 @@ export default function StudentModule() {
                         </div>
 
                         <div
-                          className="pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs"
+                          className="pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-[11px]"
                           style={{ borderColor: theme.cardBorder }}
                         >
                           <span className="text-slate-700 font-medium tabular-nums">
@@ -839,11 +839,11 @@ export default function StudentModule() {
                           </span>
                           <div className="flex items-center gap-2">
                             {pendingTalks > 0 ? (
-                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-slate-900 tabular-nums">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/80 text-slate-900 tabular-nums">
                                 {pendingTalks} new talk requests
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-emerald-800">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/80 text-emerald-800">
                                 All caught up
                               </span>
                             )}
@@ -924,7 +924,7 @@ export default function StudentModule() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                    <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                       My Tasks
                     </h1>
                     <GroupSwitcherChip
@@ -964,35 +964,35 @@ export default function StudentModule() {
                           ? activeTheme.primary
                           : activeTheme.cardBorder,
                     }}
-                    className="text-left rounded-2xl border p-5 shadow-subtle transition hover:shadow-md"
+                    className="text-left rounded-xl border p-3.5 sm:p-4 shadow-subtle transition hover:shadow-md"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="h-10 w-10 rounded-xl flex items-center justify-center"
+                        className="h-8 w-8 rounded-lg flex items-center justify-center"
                         style={{
                           background: activeTheme.gradient,
                           color: activeTheme.onPrimary || '#FFFFFF',
                         }}
                       >
-                        <MaterialIcon name="assignment" />
+                        <MaterialIcon name="assignment" className="text-[18px]" />
                       </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface-container-low text-on-surface-variant tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container-low text-on-surface-variant tabular-nums">
                       {groupTasks.filter((t) => t.type === 'Task').length} Tasks ·{' '}
                       {groupTasks.filter((t) => t.type === 'Test').length} Test
                     </span>
                   </div>
-                  <div className="mt-4">
-                    <span className="font-mono text-2xl font-bold text-on-surface tabular-nums">
+                  <div className="mt-2.5">
+                    <span className="font-mono text-xl font-bold text-on-surface tabular-nums">
                       {groupTasks.length}
                     </span>
-                    <h3 className="font-headline text-base font-semibold text-on-surface mt-0.5">
+                    <h3 className="font-headline text-sm font-semibold text-on-surface mt-0.5">
                       Assigned Tasks &amp; Tests
                     </h3>
-                    <p className="text-xs text-on-surface-variant mt-1">
+                    <p className="text-[11px] text-on-surface-variant mt-0.5">
                       Lead-assigned briefs &amp; evidence
                     </p>
                   </div>
-                  <div className="mt-3 text-xs font-semibold text-primary">
+                  <div className="mt-2 text-xs font-semibold text-primary">
                     {expandedSection === 'tasks' ? 'Hide list ↑' : 'View list →'}
                   </div>
                 </button>
@@ -1009,34 +1009,34 @@ export default function StudentModule() {
                         ? activeTheme.primary
                         : activeTheme.cardBorder,
                   }}
-                  className="text-left rounded-2xl border p-5 shadow-subtle transition hover:shadow-md"
+                  className="text-left rounded-xl border p-3.5 sm:p-4 shadow-subtle transition hover:shadow-md"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="h-10 w-10 rounded-xl flex items-center justify-center"
+                      className="h-8 w-8 rounded-lg flex items-center justify-center"
                       style={{
                         background: activeTheme.gradient,
                         color: activeTheme.onPrimary || '#FFFFFF',
                       }}
                     >
-                      <MaterialIcon name="rocket_launch" />
+                      <MaterialIcon name="rocket_launch" className="text-[18px]" />
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-slate-900">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/80 text-slate-900">
                       My Builds
                     </span>
                   </div>
-                  <div className="mt-4">
-                    <span className="font-mono text-2xl font-bold text-on-surface tabular-nums">
+                  <div className="mt-2.5">
+                    <span className="font-mono text-xl font-bold text-on-surface tabular-nums">
                       {myBuilds.length}
                     </span>
-                    <h3 className="font-headline text-base font-semibold text-on-surface mt-0.5">
+                    <h3 className="font-headline text-sm font-semibold text-on-surface mt-0.5">
                       Your Recent Updates
                     </h3>
-                    <p className="text-xs text-on-surface-variant mt-1">
+                    <p className="text-[11px] text-on-surface-variant mt-0.5">
                       Independent builds you showcased
                     </p>
                   </div>
-                  <div className="mt-3 text-xs font-bold" style={{ color: activeTheme.dark }}>
+                  <div className="mt-2 text-xs font-bold" style={{ color: activeTheme.dark }}>
                     {expandedSection === 'my-builds' ? 'Hide list ↑' : 'View list →'}
                   </div>
                 </button>
@@ -1053,34 +1053,34 @@ export default function StudentModule() {
                         ? activeTheme.primary
                         : activeTheme.cardBorder,
                   }}
-                  className="text-left rounded-2xl border p-5 shadow-subtle transition hover:shadow-md"
+                  className="text-left rounded-xl border p-3.5 sm:p-4 shadow-subtle transition hover:shadow-md"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="h-10 w-10 rounded-xl flex items-center justify-center"
+                      className="h-8 w-8 rounded-lg flex items-center justify-center"
                       style={{
                         background: activeTheme.gradient,
                         color: activeTheme.onPrimary || '#FFFFFF',
                       }}
                     >
-                      <MaterialIcon name="groups" />
+                      <MaterialIcon name="groups" className="text-[18px]" />
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-slate-900">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/80 text-slate-900">
                       Teammates
                     </span>
                   </div>
-                  <div className="mt-4">
-                    <span className="font-mono text-2xl font-bold text-on-surface tabular-nums">
+                  <div className="mt-2.5">
+                    <span className="font-mono text-xl font-bold text-on-surface tabular-nums">
                       {teamPublishedProjects.length}
                     </span>
-                    <h3 className="font-headline text-base font-semibold text-on-surface mt-0.5">
+                    <h3 className="font-headline text-sm font-semibold text-on-surface mt-0.5">
                       Team Published Projects
                     </h3>
-                    <p className="text-xs text-on-surface-variant mt-1">
+                    <p className="text-[11px] text-on-surface-variant mt-0.5">
                       Projects shared by your team
                     </p>
                   </div>
-                  <div className="mt-3 text-xs font-bold" style={{ color: activeTheme.dark }}>
+                  <div className="mt-2 text-xs font-bold" style={{ color: activeTheme.dark }}>
                     {expandedSection === 'team-builds' ? 'Hide list ↑' : 'View list →'}
                   </div>
                 </button>
@@ -1368,7 +1368,7 @@ export default function StudentModule() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                    <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                       Group Hub
                     </h1>
                     <GroupSwitcherChip
@@ -1577,7 +1577,7 @@ export default function StudentModule() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                    <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                       Jobs &amp; Opportunities
                     </h1>
                     {activeGroup && (
@@ -1976,146 +1976,6 @@ export default function StudentModule() {
           </div>
         </form>
       </ModalWrapper>
-
-      {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Mobile Navigation"
-        style={
-          activeGroup
-            ? { backgroundColor: activeTheme.soft, borderColor: activeTheme.border }
-            : undefined
-        }
-        className={`lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur border-t pb-safe ${
-          activeGroup ? '' : 'bg-surface-bright/95 border-outline-variant'
-        }`}
-      >
-        <div
-          className={`grid ${
-            activeGroup ? 'grid-cols-6' : 'grid-cols-4'
-          } max-w-lg mx-auto`}
-        >
-          <button
-            type="button"
-            onClick={() => clearGroupToOverview(false)}
-            style={
-              studentPage === 'overview' && activeGroup
-                ? { color: activeTheme.primary }
-                : undefined
-            }
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-              studentPage === 'overview'
-                ? activeGroup
-                  ? ''
-                  : 'text-primary'
-                : 'text-on-surface-variant'
-            }`}
-          >
-            <MaterialIcon
-              name="dashboard"
-              filled={studentPage === 'overview'}
-              className="text-[20px]"
-            />
-            <span>Overview</span>
-          </button>
-
-          {activeGroup && (
-            <>
-              <button
-                type="button"
-                onClick={() => setStudentPage('tasks')}
-                style={
-                  studentPage === 'tasks' ? { color: activeTheme.primary } : undefined
-                }
-                className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-                  studentPage === 'tasks' ? '' : 'text-on-surface-variant'
-                }`}
-              >
-                <MaterialIcon
-                  name="task_alt"
-                  filled={studentPage === 'tasks'}
-                  className="text-[20px]"
-                />
-                <span>Tasks</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStudentPage('hub')}
-                style={
-                  studentPage === 'hub' ? { color: activeTheme.primary } : undefined
-                }
-                className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-                  studentPage === 'hub' ? '' : 'text-on-surface-variant'
-                }`}
-              >
-                <MaterialIcon
-                  name="forum"
-                  filled={studentPage === 'hub'}
-                  className="text-[20px]"
-                />
-                <span>Hub</span>
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setStudentPage('jobs')}
-            style={
-              studentPage === 'jobs' && activeGroup
-                ? { color: activeTheme.primary }
-                : undefined
-            }
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-              studentPage === 'jobs'
-                ? activeGroup
-                  ? ''
-                  : 'text-primary'
-                : 'text-on-surface-variant'
-            }`}
-          >
-            <MaterialIcon
-              name="work"
-              filled={studentPage === 'jobs'}
-              className="text-[20px]"
-            />
-            <span>Jobs</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigateWiki('/wiki')}
-            style={
-              studentPage === 'wiki' && activeGroup
-                ? { color: activeTheme.primary }
-                : undefined
-            }
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-              studentPage === 'wiki'
-                ? activeGroup
-                  ? ''
-                  : 'text-primary'
-                : 'text-on-surface-variant'
-            }`}
-          >
-            <MaterialIcon
-              name="menu_book"
-              filled={studentPage === 'wiki'}
-              className="text-[20px]"
-            />
-            <span>Wiki</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            className="flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold text-on-surface-variant"
-          >
-            <MaterialIcon name="menu" className="text-[20px]" />
-            <span>Menu</span>
-          </button>
-        </div>
-      </nav>
     </div>
   );
 }

@@ -23,7 +23,7 @@ export default function AdminModule() {
     setAdminHubTab,
     addTeam,
     updateTeam,
-    archiveTeam,
+    deleteTeam,
     approveMembership,
     rejectMembership,
     addStudentToTeam,
@@ -53,14 +53,13 @@ export default function AdminModule() {
     leadDno: '',
     leadEmail: '',
     temporaryPassword: '',
-    description: '',
   });
   const [teamBusy, setTeamBusy] = useState(false);
   const [teamError, setTeamError] = useState('');
   const [showTempPass, setShowTempPass] = useState(false);
   const [leadSearchActive, setLeadSearchActive] = useState(false);
   const [leadSearchQuery, setLeadSearchQuery] = useState('');
-  const [archiveTarget, setArchiveTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [addStudentOpen, setAddStudentOpen] = useState(false);
   const [studentForm, setStudentForm] = useState({ dno: '', name: '', email: '', password: '' });
   const [transferTarget, setTransferTarget] = useState(null);
@@ -213,7 +212,6 @@ export default function AdminModule() {
       leadDno: '',
       leadEmail: '',
       temporaryPassword: '',
-      description: '',
     });
     setTeamModalOpen(true);
   };
@@ -230,7 +228,6 @@ export default function AdminModule() {
       leadDno: team.leadDno || '',
       leadEmail: team.leadEmail || '',
       temporaryPassword: team.temporaryPassword || '',
-      description: team.description,
     });
     setTeamModalOpen(true);
   };
@@ -497,27 +494,27 @@ export default function AdminModule() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 max-w-6xl w-full mx-auto space-y-4 sm:space-y-5">
           {/* SCREEN B: STUDENTS & TEAMS */}
           {adminPage === 'teams' && (
-            <div className="space-y-6 animate-surface-enter">
+            <div className="space-y-4 sm:space-y-5 animate-surface-enter">
               {!selectedTeam ? (
                 <>
-                  <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h1 className="font-admin-headline text-2xl sm:text-3xl font-bold text-admin-ink">
+                      <h1 className="font-admin-headline text-xl sm:text-2xl font-bold text-admin-ink">
                         Students &amp; Teams
                       </h1>
-                      <p className="text-sm text-admin-ink-variant mt-1">
+                      <p className="text-xs sm:text-sm text-admin-ink-variant mt-0.5">
                         Create squads, assign team leads, and manage student rosters
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={openAddTeam}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-purple-pink-gradient text-white text-sm font-semibold hover:opacity-95 transition shadow-admin-card"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-purple-pink-gradient text-white text-xs sm:text-sm font-semibold hover:opacity-95 transition shadow-admin-card"
                     >
-                      <MaterialIcon name="add" className="text-[18px]" />
+                      <MaterialIcon name="add" className="text-[17px]" />
                       Add New Team
                     </button>
                   </div>
@@ -550,7 +547,7 @@ export default function AdminModule() {
                       </p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                       {filteredTeams.map((team) => {
                         const roster = data.students.filter((s) =>
                           s.groupIds.includes(team.id)
@@ -563,35 +560,37 @@ export default function AdminModule() {
                               background: theme.cardBg,
                               borderColor: theme.cardBorder,
                             }}
-                            className="rounded-2xl border p-5 shadow-admin-card flex flex-col justify-between gap-4 transition hover:shadow-md"
+                            className="rounded-xl border p-3.5 sm:p-4 shadow-admin-card flex flex-col justify-between gap-3 transition hover:shadow-md"
                           >
-                            <div className="space-y-3">
+                            <div className="space-y-2.5">
                               <div>
-                                <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <div className="flex items-center justify-between gap-2 mb-1">
                                   <span
-                                    className="px-2.5 py-0.5 rounded-full text-[10px] font-admin-mono font-bold bg-white/80"
+                                    className="px-2 py-0.5 rounded-full text-[10px] font-admin-mono font-bold bg-white/80"
                                     style={{ color: theme.text }}
                                   >
                                     {team.teamCode || team.id}
                                   </span>
                                 </div>
                                 <h2
-                                  className="font-admin-headline text-base font-bold"
+                                  className="font-admin-headline text-sm sm:text-[15px] font-bold leading-snug"
                                   style={{ color: theme.dark }}
                                 >
                                   {team.name}
                                 </h2>
-                                <p className="text-xs text-slate-700 mt-1 line-clamp-2">
-                                  {team.description}
-                                </p>
+                                {team.description && (
+                                  <p className="text-[11px] text-slate-700 mt-0.5 line-clamp-2">
+                                    {team.description}
+                                  </p>
+                                )}
                               </div>
 
-                              <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+                              <div className="grid grid-cols-2 gap-2 text-xs">
                                 <div className="rounded-lg bg-white/65 px-2.5 py-1.5">
                                   <span className="text-slate-500 block text-[10px]">
                                     Team lead
                                   </span>
-                                  <span className="font-semibold text-slate-900">
+                                  <span className="font-semibold text-slate-900 truncate block">
                                     {team.leadName}
                                   </span>
                                 </div>
@@ -607,7 +606,7 @@ export default function AdminModule() {
                             </div>
 
                             <div
-                              className="pt-3 border-t flex items-center justify-between gap-2 text-xs"
+                              className="pt-2.5 border-t flex items-center justify-between gap-2 text-xs"
                               style={{ borderColor: theme.cardBorder }}
                             >
                               <button
@@ -628,10 +627,10 @@ export default function AdminModule() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setArchiveTarget(team)}
+                                  onClick={() => setDeleteTarget(team)}
                                   className="font-semibold text-error hover:underline"
                                 >
-                                  Archive
+                                  Delete
                                 </button>
                               </div>
                             </div>
@@ -698,24 +697,26 @@ export default function AdminModule() {
                               background: teamTheme.cardBg,
                               borderColor: teamTheme.cardBorder,
                             }}
-                            className="rounded-2xl border p-6 shadow-admin-card space-y-5"
+                            className="rounded-xl border p-4 shadow-admin-card space-y-3.5"
                           >
-                            <div className="flex flex-wrap items-start gap-4">
+                            <div className="flex flex-wrap items-start gap-3">
                               <div className="space-y-1 flex-1 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span
-                                    className="px-2.5 py-0.5 rounded-full text-[11px] font-admin-mono font-bold bg-white/80"
+                                    className="px-2 py-0.5 rounded-full text-[10px] font-admin-mono font-bold bg-white/80"
                                     style={{ color: teamTheme.text }}
                                   >
                                     ID: {selectedTeam.teamCode || selectedTeam.id}
                                   </span>
                                 </div>
-                                <h1 className="font-admin-headline text-xl sm:text-2xl font-bold text-admin-ink">
+                                <h1 className="font-admin-headline text-lg sm:text-xl font-bold text-admin-ink">
                                   {selectedTeam.name}
                                 </h1>
-                                <p className="text-sm text-admin-ink-variant">
-                                  {selectedTeam.description}
-                                </p>
+                                {selectedTeam.description && (
+                                  <p className="text-xs text-admin-ink-variant">
+                                    {selectedTeam.description}
+                                  </p>
+                                )}
                               </div>
                             </div>
 
@@ -979,10 +980,10 @@ export default function AdminModule() {
             <div className="space-y-6 animate-surface-enter">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h1 className="font-admin-headline text-2xl sm:text-3xl font-bold text-admin-ink">
+                  <h1 className="font-admin-headline text-xl sm:text-2xl font-bold text-admin-ink">
                     Hub
                   </h1>
-                  <p className="text-sm text-admin-ink-variant mt-1">
+                  <p className="text-xs sm:text-sm text-admin-ink-variant mt-0.5">
                     Calendar overview, TalkUp approvals, and meetup notifications
                   </p>
                 </div>
@@ -1337,7 +1338,7 @@ export default function AdminModule() {
                             background: theme.cardBg,
                             borderColor: theme.cardBorder,
                           }}
-                          className="rounded-2xl border p-5 shadow-admin-card space-y-3"
+                          className="rounded-xl border p-3.5 sm:p-4 shadow-admin-card space-y-2.5"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -1522,7 +1523,7 @@ export default function AdminModule() {
             <div className="space-y-6 animate-surface-enter">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h1 className="font-admin-headline text-2xl sm:text-3xl font-bold text-admin-ink">
+                  <h1 className="font-admin-headline text-xl sm:text-2xl font-bold text-admin-ink">
                     User Management
                   </h1>
                   <p className="text-sm text-admin-ink-variant mt-1">
@@ -1639,7 +1640,7 @@ export default function AdminModule() {
           {adminPage === 'profile' && (
             <div className="space-y-6 animate-surface-enter max-w-xl">
               <div>
-                <h1 className="font-admin-headline text-2xl sm:text-3xl font-bold text-admin-ink">
+                <h1 className="font-admin-headline text-xl sm:text-2xl font-bold text-admin-ink">
                   Admin Profile
                 </h1>
                 <p className="text-sm text-admin-ink-variant mt-1">
@@ -1689,7 +1690,7 @@ export default function AdminModule() {
                     setAdminProfBusy(false);
                   }
                 }}
-                className="rounded-2xl bg-white border border-admin-outline-variant p-6 shadow-admin-card space-y-4"
+                className="rounded-xl bg-white border border-admin-outline-variant p-4 sm:p-5 shadow-admin-card space-y-4"
               >
                 <div>
                   <label className="block text-xs font-semibold mb-1">Full Name *</label>
@@ -1978,18 +1979,6 @@ export default function AdminModule() {
               Only this Admin-provided password is valid for Team Lead sign-in.
             </p>
           </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Description</label>
-            <textarea
-              rows={2}
-              required
-              value={teamForm.description}
-              onChange={(e) =>
-                setTeamForm((p) => ({ ...p, description: e.target.value }))
-              }
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
-            />
-          </div>
           {teamError && (
             <div className="rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-medium">
               {teamError}
@@ -2018,34 +2007,38 @@ export default function AdminModule() {
         </form>
       </ModalWrapper>
 
-      {/* ARCHIVE TEAM MODAL */}
+      {/* DELETE TEAM MODAL */}
       <ModalWrapper
-        open={Boolean(archiveTarget)}
-        onClose={() => setArchiveTarget(null)}
-        title="Archive Team"
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Delete Team"
         maxWidth="max-w-sm"
       >
-        <p className="text-sm text-admin-ink-variant">
-          Archive <strong>{archiveTarget?.name}</strong>? It will be hidden from active
-          cohorts.
+        <p className="text-xs sm:text-sm text-admin-ink-variant leading-relaxed">
+          Delete <strong>{deleteTarget?.name}</strong>? All tasks, submissions, builds,
+          jobs, skills, meetups, TalkUps, and notifications for this team will be
+          permanently removed. Global Wiki pages will remain intact.
         </p>
         <div className="flex justify-end gap-2 mt-4">
           <button
             type="button"
-            onClick={() => setArchiveTarget(null)}
-            className="px-4 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+            onClick={() => setDeleteTarget(null)}
+            className="px-3.5 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => {
-              archiveTeam(archiveTarget.id);
-              setArchiveTarget(null);
+              if (deleteTarget) {
+                if (selectedTeamId === deleteTarget.id) setSelectedTeamId(null);
+                deleteTeam(deleteTarget.id);
+              }
+              setDeleteTarget(null);
             }}
-            className="px-4 py-2 rounded-lg bg-error text-white text-xs font-semibold"
+            className="px-3.5 py-2 rounded-lg bg-error text-white text-xs font-semibold"
           >
-            Archive Team
+            Delete Team
           </button>
         </div>
       </ModalWrapper>
@@ -2832,88 +2825,6 @@ export default function AdminModule() {
           </div>
         </form>
       </ModalWrapper>
-
-      {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-admin-outline-variant pb-safe"
-      >
-        <div className="grid grid-cols-5 max-w-lg mx-auto">
-          <button
-            type="button"
-            onClick={() => {
-              setAdminPage('teams');
-              setSelectedTeamId(null);
-            }}
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${adminPage === 'teams' ? 'text-admin-primary' : 'text-admin-ink-variant'
-              }`}
-          >
-            <MaterialIcon
-              name="groups"
-              filled={adminPage === 'teams'}
-              className="text-[20px]"
-            />
-            <span>Teams</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAdminPage('users')}
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${adminPage === 'users' ? 'text-admin-primary' : 'text-admin-ink-variant'
-              }`}
-          >
-            <MaterialIcon
-              name="upload_file"
-              filled={adminPage === 'users'}
-              className="text-[20px]"
-            />
-            <span>Users</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAdminPage('hub')}
-            className={`relative flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${adminPage === 'hub' ? 'text-admin-primary' : 'text-admin-ink-variant'
-              }`}
-          >
-            <MaterialIcon
-              name="hub"
-              filled={adminPage === 'hub'}
-              className="text-[20px]"
-            />
-            <span>Hub</span>
-            {pendingTalkUps.length > 0 && (
-              <span className="absolute top-1.5 right-2 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-admin-secondary text-white tabular-nums">
-                {pendingTalkUps.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigateWiki('/wiki')}
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${adminPage === 'wiki' ? 'text-admin-primary' : 'text-admin-ink-variant'
-              }`}
-          >
-            <MaterialIcon
-              name="menu_book"
-              filled={adminPage === 'wiki'}
-              className="text-[20px]"
-            />
-            <span>Wiki</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold ${adminPage === 'profile' ? 'text-admin-primary' : 'text-admin-ink-variant'
-              }`}
-          >
-            <MaterialIcon name="menu" className="text-[20px]" />
-            <span>Menu</span>
-          </button>
-        </div>
-      </nav>
     </div>
   );
 }

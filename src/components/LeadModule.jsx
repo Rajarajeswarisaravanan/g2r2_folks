@@ -424,16 +424,16 @@ export default function LeadModule() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 max-w-6xl w-full mx-auto space-y-4 sm:space-y-5">
           {/* SCREEN 3A: LEAD DASHBOARD */}
           {leadPage === 'dashboard' && (
-            <div className="space-y-6 animate-surface-enter">
-              <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-4 sm:space-y-5 animate-surface-enter">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                  <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                     Lead Dashboard
                   </h1>
-                  <p className="text-sm text-on-surface-variant mt-1">
+                  <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">
                     {leadGroup?.name} · A calm view of how your team is doing
                   </p>
                 </div>
@@ -522,17 +522,17 @@ export default function LeadModule() {
 
               {/* Greeting Card */}
               <div
-                className="rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4"
+                className="rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"
                 style={{
                   background: leadTheme.gradient,
                   color: leadTheme.onPrimary || '#FFFFFF',
                 }}
               >
-                <div className="space-y-1.5 max-w-xl">
-                  <h2 className="font-headline text-xl font-bold">
+                <div className="space-y-1 max-w-xl">
+                  <h2 className="font-headline text-base sm:text-lg font-bold">
                     Your team is making steady progress
                   </h2>
-                  <p className="text-sm opacity-90">
+                  <p className="text-xs sm:text-sm opacity-90">
                     {groupMembers.length} active members in {leadGroup?.name}. Take a look
                     at what needs a gentle check-in today.
                   </p>
@@ -540,16 +540,16 @@ export default function LeadModule() {
                 <button
                   type="button"
                   onClick={() => setLeadPage('progress')}
-                  className="px-4 py-2.5 rounded-lg bg-white text-primary text-xs font-bold hover:bg-accent-cyan-soft transition shrink-0"
+                  className="px-3.5 py-2 rounded-lg bg-white text-primary text-xs font-bold hover:bg-accent-cyan-soft transition shrink-0"
                 >
                   View Team Progress →
                 </button>
               </div>
 
               {/* Summary Cards */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
                 <div
-                  className="lg:col-span-8 rounded-2xl border p-5 space-y-4 shadow-subtle"
+                  className="lg:col-span-8 rounded-xl border p-4 space-y-3 shadow-subtle"
                   style={{
                     background: leadTheme.cardBg,
                     borderColor: leadTheme.cardBorder,
@@ -557,23 +557,23 @@ export default function LeadModule() {
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className="h-9 w-9 rounded-xl flex items-center justify-center"
+                      className="h-8 w-8 rounded-lg flex items-center justify-center"
                       style={{ background: leadTheme.gradient, color: leadTheme.onPrimary || '#FFFFFF' }}
                     >
-                      <MaterialIcon name="fact_check" />
+                      <MaterialIcon name="fact_check" className="text-[18px]" />
                     </span>
-                    <h3 className="font-headline text-base font-bold" style={{ color: leadTheme.dark }}>
+                    <h3 className="font-headline text-sm sm:text-base font-bold" style={{ color: leadTheme.dark }}>
                       Team Overview
                     </h3>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setLeadPage('tasks')}
-                      className="text-left rounded-xl border border-outline-variant bg-surface p-4 hover:border-primary/40 transition"
+                      className="text-left rounded-xl border border-outline-variant bg-surface p-3.5 hover:border-primary/40 transition"
                     >
-                      <span className="font-mono text-2xl font-bold text-on-surface tabular-nums block">
+                      <span className="font-mono text-xl font-bold text-on-surface tabular-nums block">
                         {completedSubmissionsCount} / {totalTaskSlots}
                       </span>
                       <span className="text-xs font-semibold text-on-surface-variant">
@@ -587,9 +587,9 @@ export default function LeadModule() {
                         setLeadMeetupsTab('talks');
                         setLeadPage('meetups');
                       }}
-                      className="text-left rounded-xl border border-outline-variant bg-surface p-4 hover:border-primary/40 transition"
+                      className="text-left rounded-xl border border-outline-variant bg-surface p-3.5 hover:border-primary/40 transition"
                     >
-                      <span className="font-mono text-2xl font-bold text-on-surface tabular-nums block">
+                      <span className="font-mono text-xl font-bold text-on-surface tabular-nums block">
                         {pendingTalksCount}
                       </span>
                       <span className="text-xs font-semibold text-on-surface-variant">
@@ -600,20 +600,20 @@ export default function LeadModule() {
                 </div>
 
                 <div
-                  className="lg:col-span-4 rounded-2xl border p-5 flex flex-col justify-between gap-4 shadow-subtle"
+                  className="lg:col-span-4 rounded-xl border p-4 flex flex-col justify-between gap-3 shadow-subtle"
                   style={{
                     background: leadTheme.cardBg,
                     borderColor: leadTheme.cardBorder,
                   }}
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <span
-                      className="h-9 w-9 rounded-xl flex items-center justify-center"
+                      className="h-8 w-8 rounded-lg flex items-center justify-center"
                       style={{ background: leadTheme.gradient, color: leadTheme.onPrimary || '#FFFFFF' }}
                     >
-                      <MaterialIcon name="auto_stories" />
+                      <MaterialIcon name="auto_stories" className="text-[18px]" />
                     </span>
-                    <h3 className="font-headline text-base font-bold" style={{ color: leadTheme.dark }}>
+                    <h3 className="font-headline text-sm sm:text-base font-bold" style={{ color: leadTheme.dark }}>
                       Skills Catalog
                     </h3>
                     <p className="text-xs text-on-surface-variant tabular-nums">
@@ -636,9 +636,9 @@ export default function LeadModule() {
           {/* SCREEN 3B: JOBS */}
           {leadPage === 'jobs' && (
             <div className="space-y-6 animate-surface-enter">
-              <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                  <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                     Jobs &amp; Trending Roles
                   </h1>
                   <p className="text-sm text-on-surface-variant mt-1">
@@ -742,7 +742,7 @@ export default function LeadModule() {
             <div className="space-y-6 animate-surface-enter">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                  <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                     Skills Catalog
                   </h1>
                   <p className="text-sm text-on-surface-variant mt-1">
@@ -892,7 +892,7 @@ export default function LeadModule() {
                 <>
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                      <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                      <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                         Tasks
                       </h1>
                       <p className="text-sm text-on-surface-variant mt-1">
@@ -1235,7 +1235,7 @@ export default function LeadModule() {
             <div className="space-y-6 animate-surface-enter">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                  <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                     Meetups &amp; Talks
                   </h1>
                   <p className="text-sm text-on-surface-variant mt-1">
@@ -1574,7 +1574,7 @@ export default function LeadModule() {
           {leadPage === 'progress' && (
             <div className="space-y-6 animate-surface-enter">
               <div>
-                <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface">
+                <h1 className="font-headline text-xl sm:text-2xl font-bold text-on-surface">
                   Team Progress
                 </h1>
                 <p className="text-sm text-on-surface-variant mt-1">
@@ -2005,64 +2005,6 @@ export default function LeadModule() {
           </div>
         </form>
       </ModalWrapper>
-
-      {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur border-t pb-safe"
-        style={{
-          backgroundColor: leadTheme.soft,
-          borderColor: leadTheme.border,
-        }}
-      >
-        <div className="grid grid-cols-5 max-w-xl mx-auto">
-          {[
-            { id: 'dashboard', label: 'Home', icon: 'dashboard' },
-            { id: 'tasks', label: 'Tasks', icon: 'assignment_turned_in' },
-            { id: 'meetups', label: 'Meetups', icon: 'event_note' },
-            { id: 'wiki', label: 'Wiki', icon: 'menu_book' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                if (item.id === 'wiki') {
-                  navigateWiki('/wiki');
-                } else {
-                  setLeadPage(item.id);
-                }
-                setSelectedTaskId(null);
-              }}
-              style={leadPage === item.id ? { color: leadTheme.primary } : undefined}
-              className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${leadPage === item.id ? '' : 'text-on-surface-variant'
-                }`}
-            >
-              <MaterialIcon
-                name={item.icon}
-                filled={leadPage === item.id}
-                className="text-[20px]"
-              />
-              <span className="truncate max-w-full">{item.label}</span>
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            style={
-              leadPage === 'jobs' || leadPage === 'skills' || leadPage === 'progress'
-                ? { color: leadTheme.primary }
-                : undefined
-            }
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold ${leadPage === 'jobs' || leadPage === 'skills' || leadPage === 'progress'
-                ? ''
-                : 'text-on-surface-variant'
-              }`}
-          >
-            <MaterialIcon name="menu" className="text-[20px]" />
-            <span>More</span>
-          </button>
-        </div>
-      </nav>
     </div>
   );
 }

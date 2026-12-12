@@ -272,8 +272,8 @@
 
 /* Knowledge Garden Wiki Prose */
 .wiki-prose {
-  font-size: clamp(16px, 2.2vw, 17.5px);
-  line-height: 1.7;
+  font-size: clamp(14.5px, 1.8vw, 15.5px);
+  line-height: 1.65;
   color: #1f2937;
   max-width: 720px;
   overflow-wrap: anywhere;
@@ -281,31 +281,31 @@
 }
 
 .wiki-prose h1 {
-  font-size: 1.75rem;
+  font-size: 1.35rem;
   font-weight: 800;
   line-height: 1.25;
-  margin-top: 1.6em;
-  margin-bottom: 0.6em;
+  margin-top: 1.35em;
+  margin-bottom: 0.5em;
   color: #111827;
   scroll-margin-top: 84px;
 }
 
 .wiki-prose h2 {
-  font-size: 1.375rem;
+  font-size: 1.15rem;
   font-weight: 700;
   line-height: 1.3;
-  margin-top: 1.5em;
-  margin-bottom: 0.55em;
+  margin-top: 1.25em;
+  margin-bottom: 0.45em;
   color: #111827;
   scroll-margin-top: 84px;
 }
 
 .wiki-prose h3 {
-  font-size: 1.15rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1.35;
-  margin-top: 1.25em;
-  margin-bottom: 0.45em;
+  margin-top: 1.1em;
+  margin-bottom: 0.4em;
   color: #1f2937;
   scroll-margin-top: 84px;
 }

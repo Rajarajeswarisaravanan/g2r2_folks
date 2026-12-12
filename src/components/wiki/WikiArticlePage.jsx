@@ -259,7 +259,7 @@ export default function WikiArticlePage({
   };
 
   return (
-    <div className="space-y-5 sm:space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 border border-stone-200/80 max-w-full overflow-hidden">
+    <div className="space-y-4 animate-surface-enter bg-[#FAF8F5] rounded-xl sm:rounded-2xl p-3 sm:p-5 border border-stone-200/80 max-w-full overflow-hidden">
       {/* Top Breadcrumb + Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2 text-xs text-stone-600">
@@ -325,20 +325,20 @@ export default function WikiArticlePage({
       </div>
 
       {/* Article Header */}
-      <header className="rounded-2xl sm:rounded-3xl bg-white border border-stone-200 p-4 sm:p-8 shadow-sm space-y-3">
+      <header className="rounded-xl sm:rounded-2xl bg-white border border-stone-200 p-3.5 sm:p-5 shadow-sm space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-2xl sm:text-3xl">{article.emoji || '📝'}</span>
+          <span className="text-xl sm:text-2xl">{article.emoji || '📝'}</span>
           {article.archived && (
-            <span className="px-2.5 py-0.5 rounded-full bg-stone-200 text-stone-800 text-xs font-semibold">
+            <span className="px-2 py-0.5 rounded-full bg-stone-200 text-stone-800 text-[11px] font-semibold">
               Archived
             </span>
           )}
-          <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-xs font-medium">
+          <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[11px] font-medium">
             {isOwner ? 'By You' : `By ${article.ownerName}`}
           </span>
         </div>
 
-        <h1 className="font-headline text-xl sm:text-4xl font-extrabold text-stone-900 leading-tight break-words">
+        <h1 className="font-headline text-lg sm:text-2xl font-extrabold text-stone-900 leading-snug break-words">
           {article.title}
         </h1>
 
@@ -402,7 +402,7 @@ export default function WikiArticlePage({
 
       {/* TAB 1: ARTICLE READING LAYOUT */}
       {activeTab === 'article' && (
-        <div className="min-w-0 rounded-2xl sm:rounded-3xl bg-white border border-stone-200 p-4 sm:p-9 shadow-sm">
+        <div className="min-w-0 rounded-xl sm:rounded-2xl bg-white border border-stone-200 p-3.5 sm:p-6 shadow-sm">
           <div
             className="wiki-prose mx-auto"
             dangerouslySetInnerHTML={{ __html: renderedHtml }}

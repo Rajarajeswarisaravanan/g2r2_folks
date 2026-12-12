@@ -47,15 +47,15 @@ export default function WikiHomePage({
   }, [activeArticles, archivedArticles, showArchived, search]);
 
   return (
-    <div className="space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 border border-stone-200/80 max-w-full overflow-hidden">
+    <div className="space-y-4 sm:space-y-5 animate-surface-enter bg-[#FAF8F5] rounded-xl sm:rounded-2xl p-3 sm:p-5 border border-stone-200/80 max-w-full overflow-hidden">
       {/* Top Friendly Hero Search & Actions */}
-      <section className="space-y-4 sm:space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+      <section className="space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100/80 text-violet-800 text-xs font-semibold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-violet-100/80 text-violet-800 text-[11px] font-semibold">
               🌱 Shared Across All Teams
             </span>
-            <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-stone-900 mt-2">
+            <h1 className="font-headline text-xl sm:text-2xl font-extrabold text-stone-900 mt-1.5">
               Team Wiki
             </h1>
           </div>
@@ -98,7 +98,7 @@ export default function WikiHomePage({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="What do you want to learn today?"
             aria-label="What do you want to learn today?"
-            className="w-full rounded-2xl border border-stone-200 bg-white pl-11 sm:pl-12 pr-4 py-3 sm:py-4 text-sm sm:text-base text-stone-800 placeholder:text-stone-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400"
+            className="w-full rounded-xl border border-stone-200 bg-white pl-10 sm:pl-11 pr-4 py-2.5 sm:py-3 text-sm text-stone-800 placeholder:text-stone-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400"
           />
         </div>
 
@@ -201,17 +201,17 @@ export default function WikiHomePage({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {filteredArticles.map((art) => (
             <button
               key={art.id}
               type="button"
               onClick={() => onNavigate(`/wiki/${art.slug}`)}
-              className="group text-left rounded-2xl bg-white border border-stone-200/90 hover:border-violet-300 p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3.5 sm:gap-4 focus:outline-none focus:ring-2 focus:ring-violet-400 min-w-0"
+              className="group text-left rounded-xl bg-white border border-stone-200/90 hover:border-violet-300 p-3.5 sm:p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 focus:outline-none focus:ring-2 focus:ring-violet-400 min-w-0"
             >
-              <div className="space-y-2.5 sm:space-y-3 min-w-0">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-amber-50 border border-amber-100 text-xl sm:text-2xl flex items-center justify-center shrink-0">
+              <div className="space-y-2 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="h-9 w-9 rounded-xl bg-amber-50 border border-amber-100 text-lg flex items-center justify-center shrink-0">
                     {art.emoji || '📝'}
                   </span>
                   {art.archived && (

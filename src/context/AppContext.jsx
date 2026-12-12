@@ -1971,11 +1971,12 @@ export function AppProvider({ children }) {
     });
   };
 
-  const addTeam = async ({ name, leadName, leadEmail, leadDno, temporaryPassword, description }) => {
+  const addTeam = async ({ name, leadName, leadEmail, leadDno, temporaryPassword, description = '' }) => {
     const id = makeId('team');
     const resolvedLeadEmail = String(leadEmail || '').trim().toLowerCase() || toLeadEmail(leadName);
     const cleanLeadDno = String(leadDno || '').trim().toUpperCase();
     const tempPass = String(temporaryPassword || '');
+    const cleanDescription = String(description || '').trim();
 
     const conflict = findLeadConflict(mergedData.teams, {
       leadEmail: resolvedLeadEmail,
@@ -1999,7 +2000,7 @@ export function AppProvider({ children }) {
           temporaryPassword: tempPass,
           groupId: id,
           groupName: name.trim(),
-          groupDescription: description.trim(),
+          groupDescription: cleanDescription,
         },
       });
 
@@ -2053,7 +2054,7 @@ export function AppProvider({ children }) {
       leadName: leadName.trim(),
       leadEmail: resolvedLeadEmail,
       temporaryPassword: tempPass || 'lead123',
-      description: description.trim(),
+      description: cleanDescription,
       icon: 'groups',
       progress: 0,
       archived: false,
@@ -2163,26 +2164,55 @@ export function AppProvider({ children }) {
     return { ok: true };
   };
 
-  const archiveTeam = async (teamId) => {
+  const deleteTeam = async (teamId) => {
     if (isSupabaseConfigured && supabase && authUser) {
       const { error } = await supabase
         .from('groups')
-        .update({ archived: true })
+        .delete()
         .eq('group_id', teamId);
       if (error) {
-        showToast(`Could not archive team: ${error.message}`, 'info');
+        showToast(`Could not delete team: ${error.message}`, 'info');
         return;
       }
       await hydrateRelationalData();
     }
-    applyLocalChange(
-      (prev) => ({
-        ...prev,
-        teams: prev.teams.map((t) => (t.id === teamId ? { ...t, archived: true } : t)),
-      }),
+    await applyLocalChange(
+      (prev) => {
+        const deletedTaskIds = new Set(
+          (prev.tasks || []).filter((t) => t.groupId === teamId).map((t) => t.id)
+        );
+        const nextWikis = { ...(prev.wikis || {}) };
+        delete nextWikis[teamId];
+
+        return {
+          ...prev,
+          teams: (prev.teams || []).filter((t) => t.id !== teamId),
+          students: (prev.students || []).map((s) => ({
+            ...s,
+            groupIds: (s.groupIds || []).filter((gid) => gid !== teamId),
+          })),
+          skills: (prev.skills || []).filter((sk) => sk.groupId !== teamId),
+          tasks: (prev.tasks || []).filter((t) => t.groupId !== teamId),
+          submissions: (prev.submissions || []).filter(
+            (sub) => sub.groupId !== teamId && !deletedTaskIds.has(sub.taskId)
+          ),
+          builds: (prev.builds || []).filter((b) => b.groupId !== teamId),
+          jobs: (prev.jobs || []).filter((j) => j.groupId !== teamId),
+          meetups: (prev.meetups || []).filter((m) => m.groupId !== teamId),
+          talks: (prev.talks || []).filter((tk) => tk.groupId !== teamId),
+          wikiProposals: (prev.wikiProposals || []).filter((wp) => wp.groupId !== teamId),
+          wikis: nextWikis,
+          wikiArticles: (prev.wikiArticles || []).map((a) =>
+            a.originGroupId === teamId ? { ...a, originGroupId: null } : a
+          ),
+          notifications: (prev.notifications || []).filter((n) => n.groupId !== teamId),
+        };
+      },
       { immediate: true }
     );
-    showToast('Team archived.', 'info');
+    if (activeGroupId === teamId) setActiveGroupId(null);
+    if (leadGroupId === teamId) setLeadGroupId(null);
+    showToast('Team and all related team data deleted (Wiki preserved).', 'info');
   };
 
   const approveMembership = async (groupId, userId) => {
@@ -3859,7 +3889,7 @@ export function AppProvider({ children }) {
     reviewWikiProposal,
     addTeam,
     updateTeam,
-    archiveTeam,
+    deleteTeam,
     approveMembership,
     rejectMembership,
     addStudentToTeam,
