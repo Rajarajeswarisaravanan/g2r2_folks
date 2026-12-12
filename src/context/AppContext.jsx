@@ -1438,7 +1438,7 @@ export function AppProvider({ children }) {
       scheduledTime: '',
       leadNote: '',
       adminDeclineReason: '',
-      requestedAt: `${new Date().toISOString().slice(0, 10)} · Just now`,
+      requestedAt: 'Just now',
       ratings: {},
     };
     applyLocalChange(
@@ -1773,7 +1773,7 @@ export function AppProvider({ children }) {
       scheduledTime: '',
       leadNote: 'Approved by Team Lead for Admin scheduling.',
       adminDeclineReason: '',
-      requestedAt: `${new Date().toISOString().slice(0, 10)} · Just now`,
+      requestedAt: 'Just now',
       ratings: {},
     };
     applyLocalChange(
@@ -2306,7 +2306,6 @@ export function AppProvider({ children }) {
         const schedDate =
           scheduleInput?.date ||
           target?.scheduledDate ||
-          target?.proposedDate ||
           new Date().toISOString().slice(0, 10);
         const schedTime = scheduleInput?.time || target?.scheduledTime || '06:00 PM';
         const schedLink =

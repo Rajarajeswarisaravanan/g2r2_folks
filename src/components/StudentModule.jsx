@@ -4,40 +4,6 @@ import { getTeamTheme } from '../data/teamThemes';
 import GlobalWikiSection from './GlobalWikiSection';
 import { GroupCalendar, MaterialIcon, ModalWrapper, PwaBar } from './SharedUI';
 
-function ProgressRing({ percent }) {
-  const r = 20;
-  const c = 2 * Math.PI * r;
-  const offset = c - (Math.min(100, Math.max(0, percent)) / 100) * c;
-  return (
-    <div className="relative h-12 w-12 flex items-center justify-center shrink-0">
-      <svg className="h-12 w-12 -rotate-90" viewBox="0 0 48 48">
-        <circle
-          cx="24"
-          cy="24"
-          r={r}
-          fill="none"
-          stroke="#E2E8F0"
-          strokeWidth="4.5"
-        />
-        <circle
-          cx="24"
-          cy="24"
-          r={r}
-          fill="none"
-          stroke="#0B193C"
-          strokeWidth="4.5"
-          strokeDasharray={c}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-        />
-      </svg>
-      <span className="absolute text-[11px] font-bold font-mono tabular-nums text-primary">
-        {percent}%
-      </span>
-    </div>
-  );
-}
-
 function GroupSwitcherChip({ groups, activeGroup, onSelectGroup, onAllGroups }) {
   const [open, setOpen] = useState(false);
   return (
@@ -136,6 +102,7 @@ export default function StudentModule() {
   const [evLink, setEvLink] = useState('');
   const [evNotes, setEvNotes] = useState('');
   const [evImages, setEvImages] = useState([]);
+  const [evError, setEvError] = useState('');
 
   // Showcase form
   const [buildTitle, setBuildTitle] = useState('');
@@ -326,9 +293,12 @@ export default function StudentModule() {
     const items = files.map((file) => ({
       name: file.name,
       sizeKb: Math.max(1, Math.round(file.size / 1024)),
-      previewUrl: URL.createObjectURL(file),
+      type: file.type || '',
+      previewUrl: file.type?.startsWith('image/') ? URL.createObjectURL(file) : '',
     }));
     setEvImages((prev) => [...prev, ...items].slice(0, 5));
+    setEvError('');
+    e.target.value = '';
   };
 
   const openTaskModal = (task) => {
@@ -336,14 +306,23 @@ export default function StudentModule() {
     setEvLink(task.submission?.link || '');
     setEvNotes(task.submission?.notes || '');
     setEvImages(task.submission?.images || []);
+    setEvError('');
   };
 
   const handleSubmitEvidence = (e) => {
     e.preventDefault();
     if (!selectedTask) return;
+    const cleanLink = evLink.trim();
+    if (!cleanLink && evImages.length === 0) {
+      const msg = 'Please provide either a project link or upload at least one document/file.';
+      setEvError(msg);
+      showToast(msg, 'info');
+      return;
+    }
+    setEvError('');
     submitTaskEvidence({
       taskId: selectedTask.id,
-      link: evLink,
+      link: cleanLink,
       images: evImages,
       notes: evNotes,
     });
@@ -834,7 +813,6 @@ export default function StudentModule() {
                               </div>
                             </div>
                           </div>
-                          <ProgressRing percent={group.progress} />
                         </div>
 
                         <div
@@ -1496,7 +1474,7 @@ export default function StudentModule() {
 
                   <div className="lg:col-span-7 space-y-4">
                     <h2 className="font-headline text-base font-bold text-on-surface">
-                      Team TalkUps (Sorted by Votes)
+                      Team TalkUps
                     </h2>
                     {activeTalkRequests.length === 0 ? (
                       <div className="rounded-xl bg-surface-bright border border-outline-variant p-6 text-center text-xs text-on-surface-variant">
@@ -1540,9 +1518,10 @@ export default function StudentModule() {
                                 >
                                   {t.status}
                                 </span>
-                                {t.scheduledDate && (
+                                {(t.status === 'Scheduled' || t.status === 'Completed') && t.scheduledDate && (
                                   <span className="text-xs font-mono text-on-surface-variant tabular-nums">
-                                    {t.scheduledDate} · {t.scheduledTime}
+                                    {t.scheduledDate}
+                                    {t.scheduledTime ? ` · ${t.scheduledTime}` : ''}
                                   </span>
                                 )}
                               </div>
@@ -1805,39 +1784,54 @@ export default function StudentModule() {
             </div>
 
             {selectedTask.studentStatus === 'Completed' ? (
-              <div className="rounded-xl bg-success-container text-on-success-container p-4 text-xs font-semibold space-y-1">
+              <div className="rounded-xl bg-success-container text-on-success-container p-4 text-xs font-semibold space-y-1.5">
                 <p>Completed — Your project submission has been recorded.</p>
                 {selectedTask.submission?.link && (
-                  <p className="font-normal">
+                  <p className="font-normal break-all">
                     Submitted link: {selectedTask.submission.link}
+                  </p>
+                )}
+                {selectedTask.submission?.images?.length > 0 && (
+                  <p className="font-normal">
+                    Submitted files:{' '}
+                    {selectedTask.submission.images
+                      .map((f) => `${f.name} (${f.sizeKb} KB)`)
+                      .join(', ')}
                   </p>
                 )}
               </div>
             ) : (
               <form onSubmit={handleSubmitEvidence} className="space-y-3">
-                <h4 className="font-headline text-sm font-bold text-on-surface">
-                  Submit Project Evidence
-                </h4>
+                <div className="flex flex-wrap items-baseline justify-between gap-1">
+                  <h4 className="font-headline text-sm font-bold text-on-surface">
+                    Submit Project Evidence
+                  </h4>
+                  <span className="text-[11px] text-on-surface-variant">
+                    Provide a link or upload a document/file
+                  </span>
+                </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface mb-1">
-                    Project / GitHub / Live Demo Link
+                    Project / GitHub / Live Demo Link (optional if file attached)
                   </label>
                   <input
                     type="url"
-                    required
                     value={evLink}
-                    onChange={(e) => setEvLink(e.target.value)}
+                    onChange={(e) => {
+                      setEvLink(e.target.value);
+                      if (evError) setEvError('');
+                    }}
                     placeholder="https://github.com/..."
                     className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface mb-1">
-                    Evidence Image (PNG, JPG, WEBP — up to 5)
+                    Evidence Document or Image (PDF, DOCX, PPTX, TXT, ZIP, PNG, JPG, WEBP — up to 5)
                   </label>
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.zip,.csv,image/png,image/jpeg,image/webp"
                     multiple
                     onChange={handleImageUpload}
                     className="block w-full text-xs text-on-surface-variant file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-accent-cyan-soft file:text-primary"
@@ -1849,20 +1843,35 @@ export default function StudentModule() {
                           key={idx}
                           className="rounded-lg border border-outline-variant bg-surface px-2.5 py-1.5 text-[11px] flex items-center gap-2"
                         >
-                          {img.previewUrl && (
+                          {img.previewUrl ? (
                             <img
                               src={img.previewUrl}
                               alt={img.name}
                               className="h-7 w-7 rounded object-cover"
                             />
+                          ) : (
+                            <MaterialIcon name="description" className="text-[16px] text-primary" />
                           )}
                           <span className="truncate max-w-[120px]">{img.name}</span>
                           <span className="text-outline font-mono">{img.sizeKb}KB</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEvImages((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            aria-label={`Remove ${img.name}`}
+                            className="text-outline hover:text-error"
+                          >
+                            <MaterialIcon name="close" className="text-[14px]" />
+                          </button>
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
+                {evError && (
+                  <p className="text-xs font-semibold text-error">{evError}</p>
+                )}
                 <div>
                   <label className="block text-xs font-semibold text-on-surface mb-1">
                     Notes (optional)

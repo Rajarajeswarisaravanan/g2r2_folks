@@ -185,14 +185,9 @@ export default function AdminModule() {
   const calendarMap = useMemo(() => {
     const map = {};
     data.talks
-      .filter(
-        (t) =>
-          t.status === 'Lead approved' ||
-          t.status === 'Scheduled' ||
-          t.status === 'Completed'
-      )
+      .filter((t) => t.status === 'Scheduled' || t.status === 'Completed')
       .forEach((t) => {
-        const d = t.scheduledDate || t.proposedDate;
+        const d = t.scheduledDate;
         if (!d) return;
         if (!map[d]) map[d] = { talks: [], meetups: [] };
         map[d].talks.push(t);
@@ -1206,7 +1201,7 @@ export default function AdminModule() {
                                     onClick={() => {
                                       setScheduleTarget(t);
                                       setScheduleForm({
-                                        date: t.scheduledDate || t.proposedDate || '2026-12-20',
+                                        date: t.scheduledDate || '',
                                         time: t.scheduledTime || '06:00 PM',
                                         meetingLink: t.meetingLink || '',
                                       });
@@ -1371,11 +1366,12 @@ export default function AdminModule() {
                             </h3>
                             <p className="text-xs text-slate-700">{t.reason}</p>
                             <p className="text-[11px] font-admin-mono text-slate-600 tabular-nums">
-                              Requested: {t.requestedAt}
-                              {t.scheduledDate
-                                ? ` · Date: ${t.scheduledDate}${t.scheduledTime ? ` (${t.scheduledTime})` : ''}`
-                                : t.proposedDate
-                                ? ` · Proposed: ${t.proposedDate}`
+                              Requested by {t.requesterName} · Speaker: {t.preferredSpeaker}
+                              {(t.status === 'Scheduled' || t.status === 'Completed') &&
+                              t.scheduledDate
+                                ? ` · Date: ${t.scheduledDate}${
+                                    t.scheduledTime ? ` (${t.scheduledTime})` : ''
+                                  }`
                                 : ''}
                             </p>
                           </div>

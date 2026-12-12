@@ -136,7 +136,7 @@ export function GroupCalendar({
       talks
         .filter((t) => t.status === 'Scheduled' || t.status === 'Completed')
         .forEach((t) => {
-          const d = t.scheduledDate || t.proposedDate;
+          const d = t.scheduledDate;
           if (!d) return;
           if (!map[d]) map[d] = { meetups: [], talks: [] };
           map[d].talks.push(t);
