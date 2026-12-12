@@ -2,6 +2,16 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { pickRandomTeamTheme } from '../data/teamThemes';
 import {
+  buildInitialWikiGardenFromLegacy,
+  fetchAllSupabaseWiki,
+  fileToAttachmentRecord,
+  friendlyWikiError,
+  getWikiAttachmentDownloadUrl,
+  isSupabaseWikiAvailable,
+  slugify,
+  uploadFilesToSupabaseWiki,
+} from '../lib/wikiService';
+import {
   ADMIN_ACCOUNTS,
   ALL_TEAM_CATALOG,
   INITIAL_BUILDS,
@@ -34,7 +44,10 @@ const ARRAY_COLLECTIONS = [
   { key: 'talks', prefix: 'talk' },
   { key: 'wikiProposals', prefix: 'wikiProposal' },
   { key: 'wikiPosts', prefix: 'wikiPost' },
+  { key: 'wikiArticles', prefix: 'wikiArt' },
+  { key: 'wikiVersions', prefix: 'wikiVer' },
   { key: 'wikiEditRequests', prefix: 'wikiEditRequest' },
+  { key: 'wikiAttachments', prefix: 'wikiAtt' },
   { key: 'notifications', prefix: 'notification' },
   { key: 'registrationLogs', prefix: 'registrationLog' },
 ];
@@ -80,6 +93,10 @@ function generateUniqueTeamCode(existingTeams = []) {
 }
 
 function buildDefaultState() {
+  const seedGarden = buildInitialWikiGardenFromLegacy(
+    INITIAL_WIKI_POSTS,
+    INITIAL_WIKI_EDIT_REQUESTS
+  );
   return {
     teams: ALL_TEAM_CATALOG.map((t) => ({ ...t, archived: false })),
     students: INITIAL_STUDENTS,
@@ -93,7 +110,10 @@ function buildDefaultState() {
     wikis: INITIAL_WIKIS,
     wikiProposals: INITIAL_WIKI_PROPOSALS,
     wikiPosts: INITIAL_WIKI_POSTS,
-    wikiEditRequests: INITIAL_WIKI_EDIT_REQUESTS,
+    wikiArticles: seedGarden.articles,
+    wikiVersions: seedGarden.versions,
+    wikiEditRequests: seedGarden.editRequests,
+    wikiAttachments: seedGarden.attachments,
     notifications: INITIAL_NOTIFICATIONS,
     registrationLogs: [],
     adminConfig: buildDefaultAdminConfig(),
@@ -106,6 +126,17 @@ function normalizeState(rawState) {
   const next = { ...base };
   for (const { key } of ARRAY_COLLECTIONS) {
     next[key] = Array.isArray(rawState[key]) ? rawState[key] : base[key];
+  }
+  if (!Array.isArray(rawState.wikiArticles) || rawState.wikiArticles.length === 0) {
+    const legacyPosts = Array.isArray(rawState.wikiPosts) ? rawState.wikiPosts : INITIAL_WIKI_POSTS;
+    const legacyReqs = Array.isArray(rawState.wikiEditRequests)
+      ? rawState.wikiEditRequests
+      : INITIAL_WIKI_EDIT_REQUESTS;
+    const migrated = buildInitialWikiGardenFromLegacy(legacyPosts, legacyReqs);
+    next.wikiArticles = migrated.articles;
+    next.wikiVersions = migrated.versions;
+    next.wikiEditRequests = migrated.editRequests;
+    next.wikiAttachments = migrated.attachments;
   }
   next.wikis =
     rawState.wikis && typeof rawState.wikis === 'object' && !Array.isArray(rawState.wikis)
@@ -369,7 +400,14 @@ export function AppProvider({ children }) {
       return null;
     }
   });
-  const [studentPage, setStudentPage] = useState('overview');
+  const initialIsWiki =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/wiki');
+  const [wikiRoute, setWikiRoute] = useState(() =>
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/wiki')
+      ? window.location.pathname
+      : '/wiki'
+  );
+  const [studentPage, setStudentPage] = useState(initialIsWiki ? 'wiki' : 'overview');
   const [studentHubTab, setStudentHubTab] = useState('meetups');
   const [redirectNotice, setRedirectNotice] = useState(false);
 
@@ -381,11 +419,15 @@ export function AppProvider({ children }) {
       return null;
     }
   });
-  const [leadPage, setLeadPage] = useState('dashboard');
+  const [leadPage, setLeadPage] = useState(initialIsWiki ? 'wiki' : 'dashboard');
   const [leadMeetupsTab, setLeadMeetupsTab] = useState('meetups');
 
-  const [adminPage, setAdminPage] = useState('teams');
+  const [adminPage, setAdminPage] = useState(initialIsWiki ? 'wiki' : 'teams');
   const [adminHubTab, setAdminHubTab] = useState('calendar');
+
+  const [supabaseWikiReady, setSupabaseWikiReady] = useState(false);
+  const [supabaseWikiData, setSupabaseWikiData] = useState(null);
+  const [wikiLoading, setWikiLoading] = useState(false);
 
   const [toast, setToast] = useState(null);
   const [supabaseSyncStatus, setSupabaseSyncStatus] = useState(
@@ -823,8 +865,14 @@ export function AppProvider({ children }) {
       ...data,
       teams: Array.from(teamsMap.values()),
       students: Array.from(studentsMap.values()),
+      wikiArticles: supabaseWikiReady && supabaseWikiData ? supabaseWikiData.articles : data.wikiArticles,
+      wikiVersions: supabaseWikiReady && supabaseWikiData ? supabaseWikiData.versions : data.wikiVersions,
+      wikiEditRequests:
+        supabaseWikiReady && supabaseWikiData ? supabaseWikiData.editRequests : data.wikiEditRequests,
+      wikiAttachments:
+        supabaseWikiReady && supabaseWikiData ? supabaseWikiData.attachments : data.wikiAttachments,
     };
-  }, [data, dbGroups, allProfiles, memberships]);
+  }, [data, dbGroups, allProfiles, memberships, supabaseWikiReady, supabaseWikiData]);
 
   const currentStudent = useMemo(() => {
     if (profile && profile.role === 'student') {
@@ -2791,6 +2839,705 @@ export function AppProvider({ children }) {
     );
   };
 
+  // ============================================================================
+  // Knowledge Garden Wiki Routing, Supabase + AppState Actions
+  // ============================================================================
+  const refreshSupabaseWiki = useCallback(async () => {
+    if (!authUser) {
+      setSupabaseWikiReady(false);
+      setSupabaseWikiData(null);
+      return false;
+    }
+    setWikiLoading(true);
+    try {
+      const available = await isSupabaseWikiAvailable();
+      setSupabaseWikiReady(available);
+      if (available) {
+        const fetched = await fetchAllSupabaseWiki();
+        setSupabaseWikiData(fetched);
+      } else {
+        setSupabaseWikiData(null);
+      }
+      return available;
+    } catch {
+      setSupabaseWikiReady(false);
+      return false;
+    } finally {
+      setWikiLoading(false);
+    }
+  }, [authUser]);
+
+  useEffect(() => {
+    refreshSupabaseWiki();
+  }, [refreshSupabaseWiki]);
+
+  const navigateWiki = useCallback(
+    (nextPath = '/wiki') => {
+      const cleanPath = String(nextPath || '/wiki').startsWith('/wiki') ? nextPath : '/wiki';
+      setWikiRoute(cleanPath);
+      if (typeof window !== 'undefined' && window.location.pathname !== cleanPath) {
+        window.history.pushState({}, '', cleanPath);
+      }
+      if (authRole === 'student') setStudentPage('wiki');
+      else if (authRole === 'lead') setLeadPage('wiki');
+      else if (authRole === 'admin') setAdminPage('wiki');
+    },
+    [authRole]
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onPopState = () => {
+      const path = window.location.pathname || '/';
+      if (path.startsWith('/wiki')) {
+        setWikiRoute(path);
+        if (authRole === 'student') setStudentPage('wiki');
+        else if (authRole === 'lead') setLeadPage('wiki');
+        else if (authRole === 'admin') setAdminPage('wiki');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [authRole]);
+
+  const createWikiArticle = async ({
+    title,
+    slug,
+    summary,
+    category,
+    tags,
+    emoji,
+    originGroupId,
+    content,
+    files = [],
+    actor,
+  }) => {
+    const cleanSlug = slugify(slug || title) || `article-${Date.now()}`;
+    const ownerId = actor?.id || authUser?.id || 'user';
+    const ownerName = actor?.name || 'Member';
+    const ownerRole = actor?.role || 'student';
+
+    if (supabaseWikiReady && authUser) {
+      try {
+        const { data: artRow, error: artErr } = await supabase
+          .from('wiki_articles')
+          .insert({
+            slug: cleanSlug,
+            title,
+            summary,
+            category: category || 'General',
+            tags: tags || [],
+            emoji: emoji || '📝',
+            content,
+            version: 1,
+            origin_group_id: originGroupId || null,
+            owner_id: authUser.id,
+            owner_name: ownerName,
+            owner_role: ownerRole.toLowerCase(),
+            contributors: [],
+            archived: false,
+          })
+          .select()
+          .single();
+        if (artErr) throw artErr;
+
+        const { error: verErr } = await supabase.from('wiki_versions').insert({
+          article_id: artRow.id,
+          version: 1,
+          title,
+          summary,
+          content,
+          editor_id: authUser.id,
+          editor_name: ownerName,
+          note: 'Initial article published',
+        });
+        if (verErr) throw verErr;
+
+        if (files && files.length > 0) {
+          await uploadFilesToSupabaseWiki(artRow.id, files, authUser.id);
+        }
+
+        await refreshSupabaseWiki();
+        showToast('Article published to Knowledge Garden!');
+        return { ok: true, slug: artRow.slug };
+      } catch (err) {
+        return { ok: false, error: friendlyWikiError(err) };
+      }
+    }
+
+    const dup = (latestDataRef.current.wikiArticles || []).some(
+      (a) => a.slug === cleanSlug
+    );
+    if (dup) {
+      return { ok: false, error: 'That article URL slug is already taken.' };
+    }
+
+    const now = new Date().toISOString();
+    const articleId = makeId('wikiArt');
+    const attachmentRecords = [];
+    for (const file of files || []) {
+      const rec = await fileToAttachmentRecord(articleId, file, ownerId);
+      attachmentRecords.push(rec);
+    }
+
+    const article = {
+      id: articleId,
+      slug: cleanSlug,
+      title,
+      summary,
+      category: category || 'General',
+      tags: tags || [],
+      emoji: emoji || '📝',
+      content,
+      version: 1,
+      originGroupId: originGroupId || null,
+      ownerId,
+      ownerName,
+      ownerRole,
+      contributors: [],
+      archived: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const versionRow = {
+      id: makeId('wikiVer'),
+      articleId,
+      version: 1,
+      title,
+      summary,
+      content,
+      editorId: ownerId,
+      editorName: ownerName,
+      note: 'Initial article published',
+      createdAt: now,
+    };
+    const notif = {
+      id: makeId('notif'),
+      scope: 'global',
+      groupId: null,
+      icon: 'menu_book',
+      title: 'New Wiki Article',
+      body: `${ownerName} published "${title}" in the Wiki.`,
+      time: 'Just now',
+      read: false,
+    };
+
+    const res = await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiArticles: [article, ...(prev.wikiArticles || [])],
+        wikiVersions: [versionRow, ...(prev.wikiVersions || [])],
+        wikiAttachments: [...attachmentRecords, ...(prev.wikiAttachments || [])],
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      { immediate: true }
+    );
+    if (!res.ok) return { ok: false, error: res.error };
+    showToast('Article published to Knowledge Garden!');
+    return { ok: true, slug: cleanSlug };
+  };
+
+  const directEditWikiArticle = async ({ articleId, title, summary, content, note, actor }) => {
+    const isAdmin = actor?.role?.toLowerCase() === 'admin';
+    const editorId = actor?.id || authUser?.id || 'user';
+    const editorName = actor?.name || 'Member';
+
+    if (supabaseWikiReady && authUser) {
+      try {
+        const current = (supabaseWikiData?.articles || []).find((a) => a.id === articleId);
+        if (!current) return { ok: false, error: 'Article not found.' };
+        if (!isAdmin && current.ownerId !== authUser.id) {
+          return { ok: false, error: 'Only the article owner or an Admin can edit directly.' };
+        }
+        const nextVer = (current.version || 1) + 1;
+        const { error: upErr } = await supabase
+          .from('wiki_articles')
+          .update({
+            title,
+            summary,
+            content,
+            version: nextVer,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', articleId);
+        if (upErr) throw upErr;
+
+        const { error: verErr } = await supabase.from('wiki_versions').insert({
+          article_id: articleId,
+          version: nextVer,
+          title,
+          summary,
+          content,
+          editor_id: authUser.id,
+          editor_name: editorName,
+          note: note || 'Direct edit',
+        });
+        if (verErr) throw verErr;
+
+        await refreshSupabaseWiki();
+        showToast(`Saved version ${nextVer}.`);
+        return { ok: true, version: nextVer };
+      } catch (err) {
+        return { ok: false, error: friendlyWikiError(err) };
+      }
+    }
+
+    const current = (latestDataRef.current.wikiArticles || []).find((a) => a.id === articleId);
+    if (!current) return { ok: false, error: 'Article not found.' };
+    if (!isAdmin && current.ownerId !== editorId) {
+      return { ok: false, error: 'Only the article owner or an Admin can edit directly.' };
+    }
+
+    const nextVer = (current.version || 1) + 1;
+    const now = new Date().toISOString();
+    const versionRow = {
+      id: makeId('wikiVer'),
+      articleId,
+      version: nextVer,
+      title,
+      summary,
+      content,
+      editorId,
+      editorName,
+      note: note || 'Direct edit',
+      createdAt: now,
+    };
+
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiArticles: (prev.wikiArticles || []).map((a) =>
+          a.id === articleId
+            ? { ...a, title, summary, content, version: nextVer, updatedAt: now }
+            : a
+        ),
+        wikiVersions: [versionRow, ...(prev.wikiVersions || [])],
+      }),
+      { immediate: true }
+    );
+    showToast(`Saved version ${nextVer}.`);
+    return { ok: true, version: nextVer };
+  };
+
+  const toggleArchiveWikiArticle = async (articleId, archived, actor) => {
+    const isAdmin = actor?.role?.toLowerCase() === 'admin';
+    if (supabaseWikiReady && authUser) {
+      try {
+        const current = (supabaseWikiData?.articles || []).find((a) => a.id === articleId);
+        if (!current || (!isAdmin && current.ownerId !== authUser.id)) {
+          showToast('Only the owner or an Admin can archive this article.', 'info');
+          return;
+        }
+        const { error } = await supabase
+          .from('wiki_articles')
+          .update({ archived, updated_at: new Date().toISOString() })
+          .eq('id', articleId);
+        if (error) throw error;
+        await refreshSupabaseWiki();
+        showToast(archived ? 'Article archived.' : 'Article restored.');
+        return;
+      } catch (err) {
+        showToast(friendlyWikiError(err), 'info');
+        return;
+      }
+    }
+
+    const current = (latestDataRef.current.wikiArticles || []).find((a) => a.id === articleId);
+    if (!current || (!isAdmin && current.ownerId !== actor?.id)) {
+      showToast('Only the owner or an Admin can archive this article.', 'info');
+      return;
+    }
+
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiArticles: (prev.wikiArticles || []).map((a) =>
+          a.id === articleId ? { ...a, archived, updatedAt: new Date().toISOString() } : a
+        ),
+      }),
+      { immediate: true }
+    );
+    showToast(archived ? 'Article archived.' : 'Article restored.');
+  };
+
+  const suggestWikiEdit = async ({
+    articleId,
+    baseVersion,
+    proposedTitle,
+    proposedContent,
+    note,
+    actor,
+  }) => {
+    const requesterId = actor?.id || authUser?.id || 'user';
+    const requesterName = actor?.name || 'Member';
+    const requesterRole = actor?.role || 'student';
+
+    if (supabaseWikiReady && authUser) {
+      try {
+        const art = (supabaseWikiData?.articles || []).find((a) => a.id === articleId);
+        const { error } = await supabase.from('wiki_edit_requests').insert({
+          article_id: articleId,
+          base_version: baseVersion,
+          proposed_title: proposedTitle,
+          proposed_content: proposedContent,
+          note,
+          requester_id: authUser.id,
+          requester_name: requesterName,
+          requester_role: requesterRole.toLowerCase(),
+          status: 'pending',
+        });
+        if (error) throw error;
+        await refreshSupabaseWiki();
+        showToast(`Sent to ${art?.ownerName || 'owner'}. You'll see the answer in My suggestions.`);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: friendlyWikiError(err) };
+      }
+    }
+
+    const target = (latestDataRef.current.wikiArticles || []).find((a) => a.id === articleId);
+    if (!target || target.archived) {
+      return { ok: false, error: 'Article is unavailable for suggestions.' };
+    }
+    const existingPending = (latestDataRef.current.wikiEditRequests || []).find(
+      (r) =>
+        r.articleId === articleId &&
+        r.requesterId === requesterId &&
+        r.status === 'pending'
+    );
+    if (existingPending) {
+      return {
+        ok: false,
+        error:
+          'You already have a pending suggestion on this article. Withdraw it first if you want to submit a new one.',
+      };
+    }
+
+    const req = {
+      id: makeId('wreq'),
+      articleId,
+      baseVersion,
+      proposedTitle,
+      proposedContent,
+      note,
+      requesterId,
+      requesterName,
+      requesterRole,
+      status: 'pending',
+      reviewerComment: '',
+      createdAt: new Date().toISOString(),
+      reviewedAt: null,
+    };
+    const notif = {
+      id: makeId('notif'),
+      scope: 'global',
+      groupId: null,
+      icon: 'edit_notifications',
+      title: 'Wiki Suggestion Waiting',
+      body: `${requesterName} suggested an edit to "${target.title}".`,
+      time: 'Just now',
+      read: false,
+    };
+
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiEditRequests: [req, ...(prev.wikiEditRequests || [])],
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      { immediate: true }
+    );
+    showToast(`Sent to ${target.ownerName}. You'll see the answer in My suggestions.`);
+    return { ok: true };
+  };
+
+  const withdrawWikiEditSuggestion = async (requestId, actor) => {
+    if (supabaseWikiReady && authUser) {
+      try {
+        const { error } = await supabase
+          .from('wiki_edit_requests')
+          .update({ status: 'withdrawn', reviewed_at: new Date().toISOString() })
+          .eq('id', requestId)
+          .eq('requester_id', authUser.id);
+        if (error) throw error;
+        await refreshSupabaseWiki();
+        showToast('Suggestion withdrawn.', 'info');
+        return;
+      } catch (err) {
+        showToast(friendlyWikiError(err), 'info');
+        return;
+      }
+    }
+
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiEditRequests: (prev.wikiEditRequests || []).map((r) =>
+          r.id === requestId && r.requesterId === actor?.id
+            ? { ...r, status: 'withdrawn', reviewedAt: new Date().toISOString() }
+            : r
+        ),
+      }),
+      { immediate: true }
+    );
+    showToast('Suggestion withdrawn.', 'info');
+  };
+
+  const acceptWikiEditSuggestion = async (requestId, comment = '', actor) => {
+    const isAdmin = actor?.role?.toLowerCase() === 'admin';
+    if (supabaseWikiReady && authUser) {
+      try {
+        const req = (supabaseWikiData?.editRequests || []).find((r) => r.id === requestId);
+        const { error } = await supabase.rpc('accept_edit_request', {
+          request_id: requestId,
+          reviewer_comment: comment || '',
+        });
+        if (error) throw error;
+        await refreshSupabaseWiki();
+        showToast(`Article updated, thanks ${req?.requesterName || 'contributor'}!`);
+        return { ok: true };
+      } catch (err) {
+        const msg = friendlyWikiError(err);
+        showToast(msg, 'info');
+        return { ok: false, error: msg };
+      }
+    }
+
+    const req = (latestDataRef.current.wikiEditRequests || []).find((r) => r.id === requestId);
+    if (!req) return { ok: false, error: 'Suggestion not found.' };
+    const art = (latestDataRef.current.wikiArticles || []).find((a) => a.id === req.articleId);
+    if (!art) return { ok: false, error: 'Article not found.' };
+    if (!isAdmin && art.ownerId !== actor?.id) {
+      const msg = "You can't accept someone else's suggestion.";
+      showToast(msg, 'info');
+      return { ok: false, error: msg };
+    }
+    if (req.status !== 'pending') {
+      return { ok: false, error: 'This suggestion has already been reviewed.' };
+    }
+
+    const nextVer = (art.version || 1) + 1;
+    const now = new Date().toISOString();
+    const existingContribs = Array.isArray(art.contributors) ? art.contributors : [];
+    const hasContrib = existingContribs.some((c) => c.id === req.requesterId);
+    const nextContribs = hasContrib
+      ? existingContribs
+      : [
+          ...existingContribs,
+          { id: req.requesterId, name: req.requesterName, role: req.requesterRole },
+        ];
+    const verRow = {
+      id: makeId('wikiVer'),
+      articleId: art.id,
+      version: nextVer,
+      title: req.proposedTitle,
+      summary: art.summary,
+      content: req.proposedContent,
+      editorId: req.requesterId,
+      editorName: req.requesterName,
+      note: req.note,
+      createdAt: now,
+    };
+    const notif = {
+      id: makeId('notif'),
+      scope: 'global',
+      groupId: null,
+      icon: 'check_circle',
+      title: 'Wiki Suggestion Accepted',
+      body: `${actor?.name || art.ownerName} accepted ${req.requesterName}'s improvement to "${req.proposedTitle}".`,
+      time: 'Just now',
+      read: false,
+    };
+
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiArticles: (prev.wikiArticles || []).map((a) =>
+          a.id === art.id
+            ? {
+                ...a,
+                title: req.proposedTitle,
+                content: req.proposedContent,
+                version: nextVer,
+                contributors: nextContribs,
+                updatedAt: now,
+              }
+            : a
+        ),
+        wikiVersions: [verRow, ...(prev.wikiVersions || [])],
+        wikiEditRequests: (prev.wikiEditRequests || []).map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status: 'accepted',
+                reviewerComment: comment || '',
+                reviewedAt: now,
+              }
+            : r
+        ),
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      { immediate: true }
+    );
+    showToast(`Article updated, thanks ${req.requesterName}!`);
+    return { ok: true };
+  };
+
+  const declineWikiEditSuggestion = async (requestId, comment = '', actor) => {
+    const isAdmin = actor?.role?.toLowerCase() === 'admin';
+    if (supabaseWikiReady && authUser) {
+      try {
+        const { error } = await supabase.rpc('decline_edit_request', {
+          request_id: requestId,
+          reviewer_comment: comment || '',
+        });
+        if (error) throw error;
+        await refreshSupabaseWiki();
+        showToast('Suggestion declined.', 'info');
+        return { ok: true };
+      } catch (err) {
+        const msg = friendlyWikiError(err);
+        showToast(msg, 'info');
+        return { ok: false, error: msg };
+      }
+    }
+
+    const req = (latestDataRef.current.wikiEditRequests || []).find((r) => r.id === requestId);
+    if (!req) return { ok: false, error: 'Suggestion not found.' };
+    const art = (latestDataRef.current.wikiArticles || []).find((a) => a.id === req.articleId);
+    if (!art) return { ok: false, error: 'Article not found.' };
+    if (!isAdmin && art.ownerId !== actor?.id) {
+      const msg = "You can't decline someone else's suggestion.";
+      showToast(msg, 'info');
+      return { ok: false, error: msg };
+    }
+
+    const now = new Date().toISOString();
+    const notif = {
+      id: makeId('notif'),
+      scope: 'global',
+      groupId: null,
+      icon: 'cancel',
+      title: 'Wiki Suggestion Declined',
+      body: `${actor?.name || art.ownerName} declined ${req.requesterName}'s suggestion on "${art.title}".`,
+      time: 'Just now',
+      read: false,
+    };
+
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiEditRequests: (prev.wikiEditRequests || []).map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status: 'declined',
+                reviewerComment: comment || '',
+                reviewedAt: now,
+              }
+            : r
+        ),
+        notifications: [notif, ...(prev.notifications || [])],
+      }),
+      { immediate: true }
+    );
+    showToast('Suggestion declined.', 'info');
+    return { ok: true };
+  };
+
+  const addWikiAttachments = async (articleId, files, actor) => {
+    const isAdmin = actor?.role?.toLowerCase() === 'admin';
+    if (supabaseWikiReady && authUser) {
+      try {
+        const art = (supabaseWikiData?.articles || []).find((a) => a.id === articleId);
+        if (!art || (!isAdmin && art.ownerId !== authUser.id)) {
+          return { ok: false, error: 'Only the owner or an Admin can add documents.' };
+        }
+        await uploadFilesToSupabaseWiki(articleId, files, authUser.id);
+        await refreshSupabaseWiki();
+        showToast('Document(s) uploaded.');
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: friendlyWikiError(err) };
+      }
+    }
+
+    const art = (latestDataRef.current.wikiArticles || []).find((a) => a.id === articleId);
+    if (!art || (!isAdmin && art.ownerId !== actor?.id)) {
+      return { ok: false, error: 'Only the owner or an Admin can add documents.' };
+    }
+    const records = [];
+    for (const file of files || []) {
+      records.push(await fileToAttachmentRecord(articleId, file, actor?.id || 'user'));
+    }
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiAttachments: [...(prev.wikiAttachments || []), ...records],
+      }),
+      { immediate: true }
+    );
+    showToast('Document(s) attached.');
+    return { ok: true };
+  };
+
+  const removeWikiAttachment = async (att, actor) => {
+    const isAdmin = actor?.role?.toLowerCase() === 'admin';
+    if (supabaseWikiReady && authUser) {
+      try {
+        const art = (supabaseWikiData?.articles || []).find((a) => a.id === att.articleId);
+        if (!art || (!isAdmin && art.ownerId !== authUser.id)) {
+          showToast('Only the owner or an Admin can remove attachments.', 'info');
+          return;
+        }
+        if (att.storagePath) {
+          await supabase.storage.from('wiki-files').remove([att.storagePath]);
+        }
+        await supabase.from('wiki_attachments').delete().eq('id', att.id);
+        await refreshSupabaseWiki();
+        showToast('Attachment removed.', 'info');
+        return;
+      } catch (err) {
+        showToast(friendlyWikiError(err), 'info');
+        return;
+      }
+    }
+
+    const art = (latestDataRef.current.wikiArticles || []).find((a) => a.id === att.articleId);
+    if (!art || (!isAdmin && art.ownerId !== actor?.id)) {
+      showToast('Only the owner or an Admin can remove attachments.', 'info');
+      return;
+    }
+    await applyLocalChange(
+      (prev) => ({
+        ...prev,
+        wikiAttachments: (prev.wikiAttachments || []).filter((x) => x.id !== att.id),
+      }),
+      { immediate: true }
+    );
+    showToast('Attachment removed.', 'info');
+  };
+
+  const downloadWikiAttachment = async (att) => {
+    try {
+      const url = await getWikiAttachmentDownloadUrl(att);
+      if (!url) {
+        showToast('No downloadable file found for this attachment.', 'info');
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = att.fileName || 'document';
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (err) {
+      showToast(friendlyWikiError(err, 'Could not generate download link.'), 'info');
+    }
+  };
+
   const value = {
     data: mergedData,
     authUser,
@@ -2873,6 +3620,19 @@ export function AppProvider({ children }) {
     postGlobalWiki,
     requestWikiEdit,
     reviewGlobalWikiEditRequest,
+    wikiRoute,
+    navigateWiki,
+    wikiLoading,
+    createWikiArticle,
+    directEditWikiArticle,
+    toggleArchiveWikiArticle,
+    suggestWikiEdit,
+    withdrawWikiEditSuggestion,
+    acceptWikiEditSuggestion,
+    declineWikiEditSuggestion,
+    addWikiAttachments,
+    removeWikiAttachment,
+    downloadWikiAttachment,
     acceptTalkUp,
     declineTalkUp,
     completeTalkUp,

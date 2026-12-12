@@ -18,6 +18,7 @@ export default function AdminModule() {
     allProfiles,
     adminPage,
     setAdminPage,
+    navigateWiki,
     adminHubTab,
     setAdminHubTab,
     addTeam,
@@ -294,6 +295,7 @@ export default function AdminModule() {
     name: profile?.full_name || data.adminConfig?.name || 'Program Admin',
     email: profile?.email || data.adminConfig?.email || 'admin@g2r2.edu',
     role: 'Admin',
+    groups: activeTeams,
   };
 
   const navContent = (
@@ -383,7 +385,7 @@ export default function AdminModule() {
         <button
           type="button"
           onClick={() => {
-            setAdminPage('wiki');
+            navigateWiki('/wiki');
             setMobileNavOpen(false);
           }}
           className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${adminPage === 'wiki'
@@ -2797,7 +2799,7 @@ export default function AdminModule() {
 
           <button
             type="button"
-            onClick={() => setAdminPage('wiki')}
+            onClick={() => navigateWiki('/wiki')}
             className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${adminPage === 'wiki' ? 'text-admin-primary' : 'text-admin-ink-variant'
               }`}
           >

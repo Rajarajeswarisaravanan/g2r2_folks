@@ -103,6 +103,7 @@ export default function StudentModule() {
     activeGroup,
     studentPage,
     setStudentPage,
+    navigateWiki,
     studentHubTab,
     setStudentHubTab,
     redirectNotice,
@@ -156,6 +157,7 @@ export default function StudentModule() {
     name: currentStudent?.name || 'Student',
     dno: currentStudent?.dno || '',
     role: 'Student',
+    groups: studentGroups,
   };
 
   const studentGroupIdSet = useMemo(
@@ -463,7 +465,7 @@ export default function StudentModule() {
         <button
           type="button"
           onClick={() => {
-            setStudentPage('wiki');
+            navigateWiki('/wiki');
             setMobileNavOpen(false);
           }}
           style={
@@ -1996,7 +1998,7 @@ export default function StudentModule() {
 
           <button
             type="button"
-            onClick={() => setStudentPage('wiki')}
+            onClick={() => navigateWiki('/wiki')}
             style={
               studentPage === 'wiki' && activeGroup
                 ? { color: activeTheme.primary }

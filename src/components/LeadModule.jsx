@@ -14,6 +14,7 @@ export default function LeadModule() {
     leadGroup,
     leadPage,
     setLeadPage,
+    navigateWiki,
     leadMeetupsTab,
     setLeadMeetupsTab,
     saveJob,
@@ -107,6 +108,7 @@ export default function LeadModule() {
     name: profile?.full_name || leadGroup?.leadName || 'Team Lead',
     dno: leadGroup?.leadDno || '',
     role: 'Team Lead',
+    groups: leadGroup ? [leadGroup] : [],
   };
 
   // Team Progress state
@@ -284,7 +286,11 @@ export default function LeadModule() {
             key={item.id}
             type="button"
             onClick={() => {
-              setLeadPage(item.id);
+              if (item.id === 'wiki') {
+                navigateWiki('/wiki');
+              } else {
+                setLeadPage(item.id);
+              }
               setSelectedTaskId(null);
               setMobileNavOpen(false);
             }}
@@ -2052,7 +2058,11 @@ export default function LeadModule() {
               key={item.id}
               type="button"
               onClick={() => {
-                setLeadPage(item.id);
+                if (item.id === 'wiki') {
+                  navigateWiki('/wiki');
+                } else {
+                  setLeadPage(item.id);
+                }
                 setSelectedTaskId(null);
               }}
               style={leadPage === item.id ? { color: leadTheme.primary } : undefined}
