@@ -63,11 +63,12 @@ export default function AdminModule() {
   const [transferTarget, setTransferTarget] = useState(null);
   const [transferDestId, setTransferDestId] = useState('');
 
-  // User Management (Excel + Unique D.No) state
+  // User Management (CSV/Excel + Unique D.No) state
   const [userSearch, setUserSearch] = useState('');
   const [excelRows, setExcelRows] = useState([]);
   const [excelFileName, setExcelFileName] = useState('');
   const [manualUserOpen, setManualUserOpen] = useState(false);
+  const [addStudentMode, setAddStudentMode] = useState('choose'); // 'choose' | 'manual' | 'csv'
   const [manualUserForm, setManualUserForm] = useState({
     dno: '',
     name: '',
@@ -75,6 +76,7 @@ export default function AdminModule() {
     password: '',
   });
   const [manualUserError, setManualUserError] = useState('');
+  const [deleteUserTarget, setDeleteUserTarget] = useState(null);
 
   // Admin Profile state
   const [adminProfForm, setAdminProfForm] = useState({
@@ -1353,7 +1355,7 @@ export default function AdminModule() {
             </div>
           )}
 
-          {/* SCREEN D: USER MANAGEMENT (EXCEL UPLOAD + UNIQUE D.NO) */}
+          {/* SCREEN D: USER MANAGEMENT (CSV/EXCEL + UNIQUE D.NO) */}
           {adminPage === 'users' && (
             <div className="space-y-6 animate-surface-enter">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1362,131 +1364,27 @@ export default function AdminModule() {
                     User Management
                   </h1>
                   <p className="text-sm text-admin-ink-variant mt-1">
-                    Upload Excel to extract student D.No, Name &amp; Password or manage unique D.No accounts
+                    Manage registered students and unique D.No accounts
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={downloadSampleExcel}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-admin-outline-variant bg-white text-xs font-semibold text-admin-ink hover:bg-admin-surface-low"
-                  >
-                    <MaterialIcon name="download" className="text-[16px]" />
-                    Sample Excel
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => {
                       setManualUserError('');
                       setManualUserForm({ dno: '', name: '', email: '', password: '' });
+                      setExcelRows([]);
+                      setExcelFileName('');
+                      setAddStudentMode('choose');
                       setManualUserOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold hover:bg-admin-primary-container"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold hover:bg-admin-primary-container shadow-sm"
                   >
                     <MaterialIcon name="person_add" className="text-[16px]" />
                     Add Student
                   </button>
                 </div>
-              </div>
-
-              {/* Excel Bulk Upload Bar & List Preview */}
-              <div className="rounded-2xl bg-white border border-admin-outline-variant p-5 shadow-admin-card space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-admin-headline text-base font-bold text-admin-ink">
-                      Upload Student Excel (.xlsx, .xls, .csv)
-                    </h2>
-                    <p className="text-xs text-admin-ink-variant mt-0.5">
-                      Columns: <code className="font-admin-mono">dno</code>,{' '}
-                      <code className="font-admin-mono">name</code>,{' '}
-                      <code className="font-admin-mono">password</code> (optional:{' '}
-                      <code className="font-admin-mono">email</code>). Extracted rows appear as a list below.
-                    </p>
-                  </div>
-                  <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-purple-pink-gradient text-white text-xs font-semibold hover:opacity-95 shrink-0 shadow-sm">
-                    <MaterialIcon name="upload_file" className="text-[17px]" />
-                    Choose Excel File
-                    <input
-                      type="file"
-                      accept=".xlsx,.xls,.csv"
-                      onChange={handleExcelFileChange}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                {excelRows.length > 0 && (
-                  <div className="space-y-3 pt-3 border-t border-admin-outline-variant">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-admin-ink">
-                        Extracted List from{' '}
-                        <span className="font-admin-mono text-admin-primary">
-                          {excelFileName}
-                        </span>{' '}
-                        ({excelRows.filter((r) => r.valid).length} valid of {excelRows.length})
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setExcelRows([]);
-                            setExcelFileName('');
-                          }}
-                          className="px-3 py-1.5 rounded-lg border border-admin-outline-variant text-xs font-semibold"
-                        >
-                          Clear
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await importStudentsFromExcel(excelRows);
-                            setExcelRows([]);
-                            setExcelFileName('');
-                          }}
-                          className="px-4 py-1.5 rounded-lg bg-purple-pink-gradient text-white text-xs font-semibold hover:opacity-95"
-                        >
-                          Save All to Database
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="max-h-64 overflow-y-auto rounded-xl border border-admin-outline-variant divide-y divide-admin-outline-variant bg-admin-surface/40">
-                      {excelRows.map((row, idx) => (
-                        <div
-                          key={`${row.dno}-${idx}`}
-                          className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-white transition"
-                        >
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <span className="text-[11px] font-admin-mono text-admin-outline w-6 shrink-0">
-                              #{idx + 1}
-                            </span>
-                            <span className="px-2 py-0.5 rounded bg-admin-navy-container text-admin-on-navy font-admin-mono font-bold shrink-0">
-                              {row.dno || 'NO-DNO'}
-                            </span>
-                            <span className="font-semibold text-admin-ink truncate">
-                              {row.name || 'Missing name'}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="font-admin-mono text-admin-ink-variant">
-                              {row.password ? `Pass: ${row.password}` : 'No password'}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                row.valid
-                                  ? 'bg-success-container text-on-success-container'
-                                  : 'bg-error-container text-on-error-container'
-                              }`}
-                            >
-                              {row.valid ? 'Ready' : 'Invalid'}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Student Directory (List View) */}
@@ -1551,7 +1449,7 @@ export default function AdminModule() {
                               </span>
                               <button
                                 type="button"
-                                onClick={() => deleteStudentUser(stu.id)}
+                                onClick={() => setDeleteUserTarget(stu)}
                                 className="md:hidden text-xs font-semibold text-error hover:underline"
                               >
                                 Remove
@@ -1593,7 +1491,7 @@ export default function AdminModule() {
                             <div className="hidden md:block md:col-span-1 text-right">
                               <button
                                 type="button"
-                                onClick={() => deleteStudentUser(stu.id)}
+                                onClick={() => setDeleteUserTarget(stu)}
                                 className="text-xs font-semibold text-error hover:underline"
                               >
                                 Remove
@@ -2023,32 +1921,13 @@ export default function AdminModule() {
                       setStudentForm((p) => ({ ...p, dno: nextDno }));
                     }
                   }}
-                  placeholder="Type D.No (e.g., 24UCS105) to search existing students"
+                  placeholder="Type D.No (e.g., 24UCS105)"
                   className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
                 />
-                {exactDnoMatch && (
-                  <div className="mt-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-800 flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <span className="material-symbols-outlined text-[15px] text-emerald-600">
-                        verified_user
-                      </span>
-                      Existing student matched: <strong>{exactDnoMatch.name}</strong> ({exactDnoMatch.dno})
-                    </span>
-                    {selectedTeam && (exactDnoMatch.groupIds || []).includes(selectedTeam.id) ? (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[10px]">
-                        Already in team
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
-                        Ready to enroll
-                      </span>
-                    )}
-                  </div>
-                )}
                 {!isAlreadyAutoFilled && dnoRecommendations.length > 0 && (
                   <div className="mt-1.5 rounded-lg border border-admin-outline-variant bg-slate-50 p-1.5 space-y-1 max-h-44 overflow-y-auto">
                     <p className="px-2 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-admin-ink-variant">
-                      Recommended Existing Students ({dnoRecommendations.length})
+                      Recommended Students ({dnoRecommendations.length})
                     </p>
                     {dnoRecommendations.map((s) => {
                       const inSelectedTeam =
@@ -2085,7 +1964,7 @@ export default function AdminModule() {
                                 : 'bg-purple-100 text-purple-700'
                             }`}
                           >
-                            {inSelectedTeam ? 'In team' : 'Use'}
+                            {inSelectedTeam ? 'In team' : 'Add'}
                           </span>
                         </button>
                       );
@@ -2127,11 +2006,7 @@ export default function AdminModule() {
                   onChange={(e) =>
                     setStudentForm((p) => ({ ...p, password: e.target.value }))
                   }
-                  placeholder={
-                    exactDnoMatch
-                      ? 'Existing student — password optional'
-                      : 'Default: student123'
-                  }
+                  placeholder="Default: student123"
                   className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
                 />
               </div>
@@ -2147,7 +2022,7 @@ export default function AdminModule() {
                   type="submit"
                   className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold"
                 >
-                  {exactDnoMatch ? 'Enroll Student' : 'Add Student'}
+                  Add Student
                 </button>
               </div>
             </form>
@@ -2359,96 +2234,315 @@ export default function AdminModule() {
         )}
       </ModalWrapper>
 
-      {/* MANUAL ADD STUDENT MODAL (USER MANAGEMENT) */}
+      {/* ADD STUDENT MODAL (CHOOSE MANUAL OR CSV UPLOAD) */}
       <ModalWrapper
         open={manualUserOpen}
         onClose={() => setManualUserOpen(false)}
-        title="Add Student User"
-        subtitle="Each student requires a unique D.No"
+        title="Add Student"
+        subtitle={
+          addStudentMode === 'choose'
+            ? 'Choose how you want to add students'
+            : addStudentMode === 'manual'
+            ? 'Enter student details manually'
+            : 'Import students from CSV or Excel'
+        }
       >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setManualUserError('');
-            const res = await addOrUpdateStudentUser(manualUserForm);
-            if (!res?.ok) {
-              setManualUserError(res?.error || 'Could not save student.');
-              return;
-            }
-            setManualUserOpen(false);
-          }}
-          className="space-y-3"
-        >
-          <div>
-            <label className="block text-xs font-semibold mb-1">Unique D.No *</label>
-            <input
-              type="text"
-              required
-              value={manualUserForm.dno}
-              onChange={(e) =>
-                setManualUserForm((p) => ({ ...p, dno: e.target.value }))
-              }
-              placeholder="e.g., 24UCS201"
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Full Name *</label>
-            <input
-              type="text"
-              required
-              value={manualUserForm.name}
-              onChange={(e) =>
-                setManualUserForm((p) => ({ ...p, name: e.target.value }))
-              }
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Email (optional)</label>
-            <input
-              type="email"
-              value={manualUserForm.email}
-              onChange={(e) =>
-                setManualUserForm((p) => ({ ...p, email: e.target.value }))
-              }
-              placeholder="Auto-generated from D.No if blank"
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Password *</label>
-            <input
-              type="text"
-              required
-              value={manualUserForm.password}
-              onChange={(e) =>
-                setManualUserForm((p) => ({ ...p, password: e.target.value }))
-              }
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          {manualUserError && (
-            <div className="rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-medium">
-              {manualUserError}
-            </div>
-          )}
-          <div className="flex justify-end gap-2 pt-2">
+        {addStudentMode === 'choose' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-1">
             <button
               type="button"
-              onClick={() => setManualUserOpen(false)}
-              className="px-4 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+              onClick={() => setAddStudentMode('manual')}
+              className="text-left rounded-xl border border-admin-outline-variant bg-white hover:border-admin-primary hover:bg-purple-50/60 p-4 transition space-y-2"
             >
-              Cancel
+              <span className="h-10 w-10 rounded-lg bg-purple-100 text-admin-primary flex items-center justify-center">
+                <MaterialIcon name="person_add" className="text-[20px]" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-admin-ink">Manually Add</p>
+                <p className="text-xs text-admin-ink-variant mt-0.5">
+                  Add one student with D.No, name &amp; password
+                </p>
+              </div>
             </button>
+
             <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold"
+              type="button"
+              onClick={() => setAddStudentMode('csv')}
+              className="text-left rounded-xl border border-admin-outline-variant bg-white hover:border-admin-primary hover:bg-purple-50/60 p-4 transition space-y-2"
             >
-              Save Student
+              <span className="h-10 w-10 rounded-lg bg-pink-100 text-pink-700 flex items-center justify-center">
+                <MaterialIcon name="upload_file" className="text-[20px]" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-admin-ink">Upload CSV / Excel</p>
+                <p className="text-xs text-admin-ink-variant mt-0.5">
+                  Import a batch via .csv, .xlsx, or .xls
+                </p>
+              </div>
             </button>
           </div>
-        </form>
+        )}
+
+        {addStudentMode !== 'choose' && (
+          <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-admin-outline-variant">
+            <div className="inline-flex rounded-lg bg-admin-surface-low p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => setAddStudentMode('manual')}
+                className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
+                  addStudentMode === 'manual'
+                    ? 'bg-white text-admin-primary shadow-sm'
+                    : 'text-admin-ink-variant hover:text-admin-ink'
+                }`}
+              >
+                Manually Add
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddStudentMode('csv')}
+                className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
+                  addStudentMode === 'csv'
+                    ? 'bg-white text-admin-primary shadow-sm'
+                    : 'text-admin-ink-variant hover:text-admin-ink'
+                }`}
+              >
+                Upload CSV / Excel
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAddStudentMode('choose')}
+              className="text-xs font-semibold text-admin-ink-variant hover:text-admin-ink"
+            >
+              Back
+            </button>
+          </div>
+        )}
+
+        {addStudentMode === 'manual' && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setManualUserError('');
+              const res = await addOrUpdateStudentUser(manualUserForm);
+              if (!res?.ok) {
+                setManualUserError(res?.error || 'Could not save student.');
+                return;
+              }
+              setManualUserOpen(false);
+            }}
+            className="space-y-3"
+          >
+            <div>
+              <label className="block text-xs font-semibold mb-1">Unique D.No *</label>
+              <input
+                type="text"
+                required
+                value={manualUserForm.dno}
+                onChange={(e) =>
+                  setManualUserForm((p) => ({ ...p, dno: e.target.value }))
+                }
+                placeholder="e.g., 24UCS201"
+                className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Full Name *</label>
+              <input
+                type="text"
+                required
+                value={manualUserForm.name}
+                onChange={(e) =>
+                  setManualUserForm((p) => ({ ...p, name: e.target.value }))
+                }
+                className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Email (optional)</label>
+              <input
+                type="email"
+                value={manualUserForm.email}
+                onChange={(e) =>
+                  setManualUserForm((p) => ({ ...p, email: e.target.value }))
+                }
+                placeholder="Auto-generated from D.No if blank"
+                className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Password *</label>
+              <input
+                type="text"
+                required
+                value={manualUserForm.password}
+                onChange={(e) =>
+                  setManualUserForm((p) => ({ ...p, password: e.target.value }))
+                }
+                className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            {manualUserError && (
+              <div className="rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-medium">
+                {manualUserError}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setManualUserOpen(false)}
+                className="px-4 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold"
+              >
+                Save Student
+              </button>
+            </div>
+          </form>
+        )}
+
+        {addStudentMode === 'csv' && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-dashed border-admin-outline-variant bg-admin-surface/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-admin-ink">
+                  Columns: <code className="font-admin-mono">dno</code>,{' '}
+                  <code className="font-admin-mono">name</code>,{' '}
+                  <code className="font-admin-mono">password</code>
+                </p>
+                <button
+                  type="button"
+                  onClick={downloadSampleExcel}
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-admin-primary hover:underline"
+                >
+                  <MaterialIcon name="download" className="text-[14px]" />
+                  Download sample template
+                </button>
+              </div>
+              <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-purple-pink-gradient text-white text-xs font-semibold hover:opacity-95 shrink-0">
+                <MaterialIcon name="upload_file" className="text-[16px]" />
+                Choose CSV / Excel
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  onChange={handleExcelFileChange}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {excelRows.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-admin-ink truncate">
+                    {excelFileName} ({excelRows.filter((r) => r.valid).length} valid of{' '}
+                    {excelRows.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExcelRows([]);
+                      setExcelFileName('');
+                    }}
+                    className="text-admin-ink-variant hover:text-admin-ink font-semibold"
+                  >
+                    Clear
+                  </button>
+                </div>
+
+                <div className="max-h-52 overflow-y-auto rounded-xl border border-admin-outline-variant divide-y divide-admin-outline-variant bg-white">
+                  {excelRows.map((row, idx) => (
+                    <div
+                      key={`${row.dno}-${idx}`}
+                      className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="px-2 py-0.5 rounded bg-admin-navy-container text-admin-on-navy font-admin-mono font-bold shrink-0">
+                          {row.dno || 'NO-DNO'}
+                        </span>
+                        <span className="font-semibold text-admin-ink truncate">
+                          {row.name || 'Missing name'}
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          row.valid
+                            ? 'bg-success-container text-on-success-container'
+                            : 'bg-error-container text-on-error-container'
+                        }`}
+                      >
+                        {row.valid ? 'Ready' : 'Invalid'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setManualUserOpen(false)}
+                className="px-4 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={excelRows.filter((r) => r.valid).length === 0}
+                onClick={async () => {
+                  await importStudentsFromExcel(excelRows);
+                  setExcelRows([]);
+                  setExcelFileName('');
+                  setManualUserOpen(false);
+                }}
+                className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold disabled:opacity-50"
+              >
+                Import Students
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalWrapper>
+
+      {/* CONFIRM REMOVE STUDENT (USER MANAGEMENT) MODAL */}
+      <ModalWrapper
+        open={Boolean(deleteUserTarget)}
+        onClose={() => setDeleteUserTarget(null)}
+        title="Confirm Remove Student"
+        subtitle={deleteUserTarget?.dno || ''}
+        maxWidth="max-w-sm"
+      >
+        <p className="text-sm text-admin-ink-variant">
+          Are you sure you want to remove <strong>{deleteUserTarget?.name}</strong> (
+          <span className="font-admin-mono">{deleteUserTarget?.dno || 'NO-DNO'}</span>) from
+          User Management? This will also remove them from all assigned teams.
+        </p>
+        <div className="flex justify-end gap-2 mt-4">
+          <button
+            type="button"
+            onClick={() => setDeleteUserTarget(null)}
+            className="px-4 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (deleteUserTarget) {
+                deleteStudentUser(deleteUserTarget.id);
+              }
+              setDeleteUserTarget(null);
+            }}
+            className="px-4 py-2 rounded-lg bg-error text-white text-xs font-semibold"
+          >
+            Remove Student
+          </button>
+        </div>
       </ModalWrapper>
 
       {/* DECLINE TALKUP MODAL */}
