@@ -199,28 +199,6 @@ export function GroupCalendar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Segmented control bar */}
-          <div className="inline-flex rounded-lg bg-surface-container-low p-1 border border-outline-variant">
-            {[
-              { id: 'calendar', label: 'Calendar' },
-              { id: 'meetups', label: 'Meetups' },
-              ...(showTalks ? [{ id: 'talks', label: 'Talks' }] : []),
-            ].map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setViewMode(opt.id)}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
-                  viewMode === opt.id
-                    ? 'bg-primary text-on-primary shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
           {viewMode === 'calendar' && (
             <div className="inline-flex items-center gap-1 rounded-lg border border-outline-variant bg-surface px-2 py-1">
               <button

@@ -1322,60 +1322,9 @@ export default function StudentModule() {
                 </div>
               </div>
 
-              {/* TAB 1: MEETUPS (Upcoming Meetups + Meetup-only Calendar) */}
+              {/* TAB 1: MEETUPS (Meetup-only Calendar) */}
               {studentHubTab === 'meetups' && (
                 <div className="space-y-6">
-                  <div className="space-y-3">
-                    <h2 className="font-headline text-base font-bold text-on-surface">
-                      Upcoming Meetups
-                    </h2>
-                    {groupMeetups.filter((m) => m.status === 'Scheduled').length === 0 ? (
-                      <div className="rounded-xl bg-surface-bright border border-outline-variant p-6 text-center text-xs text-on-surface-variant">
-                        No upcoming meetups scheduled for your team yet.
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {groupMeetups
-                          .filter((m) => m.status === 'Scheduled')
-                          .map((m) => (
-                            <div
-                              key={m.id}
-                              className="rounded-xl bg-surface-bright border border-outline-variant p-4 space-y-3 shadow-subtle"
-                            >
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-800">
-                                  {m.status}
-                                </span>
-                                <span className="text-xs font-mono text-on-surface-variant tabular-nums">
-                                  {m.date} · {m.time}
-                                </span>
-                              </div>
-                              <div>
-                                <h3 className="font-headline text-base font-bold text-on-surface">
-                                  {m.title}
-                                </h3>
-                                <p className="text-xs text-on-surface-variant mt-1">
-                                  {m.description}
-                                </p>
-                              </div>
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant pt-2 border-t border-outline-variant">
-                                <span>{m.location}</span>
-                                {m.meetingLink && (
-                                  <button
-                                    type="button"
-                                    onClick={() => copyMeetingLink(m.meetingLink)}
-                                    className="font-semibold text-primary hover:underline"
-                                  >
-                                    Copy meeting link
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-
                   <GroupCalendar
                     meetups={groupMeetups}
                     talks={[]}
