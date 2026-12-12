@@ -1303,7 +1303,7 @@ export default function StudentModule() {
                 <div className="inline-flex flex-wrap max-w-full rounded-xl bg-surface-container-low p-1 border border-outline-variant gap-1">
                   {[
                     { id: 'meetups', label: 'Meetups', icon: 'calendar_month' },
-                    { id: 'talks', label: 'Talk Requests', icon: 'campaign' },
+                    { id: 'talks', label: 'TalkUps', icon: 'campaign' },
                   ].map((tab) => (
                     <button
                       key={tab.id}
@@ -1322,15 +1322,9 @@ export default function StudentModule() {
                 </div>
               </div>
 
-              {/* TAB 1: MEETUPS */}
+              {/* TAB 1: MEETUPS (Upcoming Meetups + Meetup-only Calendar) */}
               {studentHubTab === 'meetups' && (
                 <div className="space-y-6">
-                  <GroupCalendar
-                    meetups={groupMeetups}
-                    talks={groupTalks}
-                    onCopyLink={copyMeetingLink}
-                  />
-
                   <div className="space-y-3">
                     <h2 className="font-headline text-base font-bold text-on-surface">
                       Upcoming Meetups
@@ -1381,10 +1375,17 @@ export default function StudentModule() {
                       </div>
                     )}
                   </div>
+
+                  <GroupCalendar
+                    meetups={groupMeetups}
+                    talks={[]}
+                    showTalks={false}
+                    onCopyLink={copyMeetingLink}
+                  />
                 </div>
               )}
 
-              {/* TAB 2: TALK REQUESTS */}
+              {/* TAB 2: TALKUPS (Only TalkUp Requests, Voting & Scheduled TalkUps) */}
               {studentHubTab === 'talks' && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                   <form
@@ -1403,7 +1404,7 @@ export default function StudentModule() {
                     className="lg:col-span-5 rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3.5 h-fit"
                   >
                     <h2 className="font-headline text-base font-bold text-on-surface">
-                      Request a Talk
+                      Request a TalkUp
                     </h2>
                     <div>
                       <label className="block text-xs font-semibold text-on-surface mb-1">
@@ -1453,7 +1454,7 @@ export default function StudentModule() {
 
                   <div className="lg:col-span-7 space-y-4">
                     <h2 className="font-headline text-base font-bold text-on-surface">
-                      Team Talks (Sorted by Votes)
+                      Team TalkUps (Sorted by Votes)
                     </h2>
                     {activeTalkRequests.length === 0 ? (
                       <div className="rounded-xl bg-surface-bright border border-outline-variant p-6 text-center text-xs text-on-surface-variant">

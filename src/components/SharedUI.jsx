@@ -108,6 +108,7 @@ export function GroupCalendar({
   meetups,
   talks,
   isLead = false,
+  showTalks = true,
   onCopyLink,
   onAddMeetupForDate,
   onUpdateMeetup,
@@ -131,16 +132,18 @@ export function GroupCalendar({
       if (!map[m.date]) map[m.date] = { meetups: [], talks: [] };
       map[m.date].meetups.push(m);
     });
-    talks
-      .filter((t) => t.status === 'Scheduled' || t.status === 'Completed')
-      .forEach((t) => {
-        const d = t.scheduledDate || t.proposedDate;
-        if (!d) return;
-        if (!map[d]) map[d] = { meetups: [], talks: [] };
-        map[d].talks.push(t);
-      });
+    if (showTalks) {
+      talks
+        .filter((t) => t.status === 'Scheduled' || t.status === 'Completed')
+        .forEach((t) => {
+          const d = t.scheduledDate || t.proposedDate;
+          if (!d) return;
+          if (!map[d]) map[d] = { meetups: [], talks: [] };
+          map[d].talks.push(t);
+        });
+    }
     return map;
-  }, [meetups, talks]);
+  }, [meetups, talks, showTalks]);
 
   const changeMonth = (delta) => {
     let m = month + delta;
@@ -179,27 +182,29 @@ export function GroupCalendar({
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-outline-variant">
         <div>
           <h3 className="font-headline text-base font-semibold text-on-surface">
-            Group Calendar
+            {showTalks ? 'Group Calendar' : 'Meetup Calendar'}
           </h3>
           <div className="flex items-center gap-3 mt-1 text-xs text-on-surface-variant">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-purple-600" />
               Meetups
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-success" />
-              Talks
-            </span>
+            {showTalks && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-success" />
+                Talks
+              </span>
+            )}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Segmented 3-option control bar */}
+          {/* Segmented control bar */}
           <div className="inline-flex rounded-lg bg-surface-container-low p-1 border border-outline-variant">
             {[
               { id: 'calendar', label: 'Calendar' },
               { id: 'meetups', label: 'Meetups' },
-              { id: 'talks', label: 'Talks' },
+              ...(showTalks ? [{ id: 'talks', label: 'Talks' }] : []),
             ].map((opt) => (
               <button
                 key={opt.id}
