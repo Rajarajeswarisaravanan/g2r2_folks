@@ -164,8 +164,8 @@ export default function WikiNewPage({
               <label className="block text-xs font-bold text-stone-700 mb-1">
                 URL Slug *
               </label>
-              <div className="flex items-center rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-mono">
-                <span className="text-stone-400 mr-1">/wiki/</span>
+              <div className="flex items-center rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-mono min-w-0">
+                <span className="text-stone-400 mr-1 shrink-0">/wiki/</span>
                 <input
                   type="text"
                   value={slugTouched ? customSlug : effectiveSlug}
@@ -174,7 +174,7 @@ export default function WikiNewPage({
                     setCustomSlug(e.target.value);
                   }}
                   placeholder="article-slug"
-                  className="bg-transparent flex-1 text-stone-800 focus:outline-none"
+                  className="bg-transparent flex-1 min-w-0 text-stone-800 focus:outline-none"
                 />
               </div>
               {effectiveSlug && (
@@ -315,7 +315,7 @@ export default function WikiNewPage({
                 handleAddFiles(e.dataTransfer.files);
               }
             }}
-            className={`cursor-pointer block rounded-2xl border-2 border-dashed p-6 text-center transition ${
+            className={`cursor-pointer block rounded-2xl border-2 border-dashed p-4 sm:p-6 text-center transition ${
               dragActive
                 ? 'border-violet-500 bg-violet-50'
                 : 'border-stone-300 bg-[#FAF8F5] hover:border-violet-400'

@@ -1,8 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  estimateReadingTime,
-  formatRelativeTime,
-} from '../../lib/wikiService';
+import { formatRelativeTime } from '../../lib/wikiService';
 import { MaterialIcon } from '../SharedUI';
 
 export default function WikiHomePage({
@@ -238,10 +235,10 @@ export default function WikiHomePage({
 
               <div className="pt-2.5 sm:pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:text-xs text-stone-500">
                 <span className="font-medium text-stone-700 truncate max-w-[140px]">
-                  By {art.ownerName}
+                  {art.ownerId === currentActor?.id ? 'By You' : `By ${art.ownerName}`}
                 </span>
                 <span className="font-mono text-[10px] sm:text-[11px] truncate">
-                  {formatRelativeTime(art.updatedAt)} · {estimateReadingTime(art.content)}
+                  {formatRelativeTime(art.updatedAt)}
                 </span>
               </div>
             </button>

@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ALLOWED_ATTACHMENT_EXTS,
   MAX_ATTACHMENTS_PER_ARTICLE,
-  estimateReadingTime,
   formatFileSize,
   formatRelativeTime,
   getWikiAttachmentDownloadUrl,
@@ -263,7 +261,7 @@ export default function WikiArticlePage({
   return (
     <div className="space-y-5 sm:space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 border border-stone-200/80 max-w-full overflow-hidden">
       {/* Top Breadcrumb + Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2 text-xs text-stone-600">
           <button
             type="button"
@@ -275,10 +273,10 @@ export default function WikiArticlePage({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {!isOwner && !article.archived && (
             myPendingRequest ? (
-              <div className="inline-flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs">
+              <div className="inline-flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs max-w-full">
                 <span className="font-semibold text-amber-900">
                   Your suggestion is pending
                 </span>
@@ -294,7 +292,7 @@ export default function WikiArticlePage({
               <button
                 type="button"
                 onClick={openSuggestEdit}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition"
+                className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition"
               >
                 <MaterialIcon name="edit_note" className="text-[17px]" />
                 Suggest an edit
@@ -302,25 +300,26 @@ export default function WikiArticlePage({
             )
           )}
 
+          {isOwner && (
+            <button
+              type="button"
+              onClick={openDirectEdit}
+              className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition"
+            >
+              <MaterialIcon name="edit" className="text-[16px]" />
+              Edit
+            </button>
+          )}
+
           {canManage && (
-            <>
-              <button
-                type="button"
-                onClick={openDirectEdit}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition"
-              >
-                <MaterialIcon name="edit" className="text-[16px]" />
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleArchive(article.id, !article.archived)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-stone-700 hover:border-stone-400 text-xs font-semibold transition"
-              >
-                <MaterialIcon name={article.archived ? 'unarchive' : 'archive'} className="text-[16px]" />
-                {article.archived ? 'Restore' : 'Archive'}
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => onToggleArchive(article.id, !article.archived)}
+              className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-stone-700 hover:border-stone-400 text-xs font-semibold transition"
+            >
+              <MaterialIcon name={article.archived ? 'unarchive' : 'archive'} className="text-[16px]" />
+              {article.archived ? 'Restore' : 'Archive'}
+            </button>
           )}
         </div>
       </div>
@@ -334,8 +333,8 @@ export default function WikiArticlePage({
               Archived
             </span>
           )}
-          <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-xs font-mono">
-            v{article.version} · {estimateReadingTime(article.content)}
+          <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-xs font-medium">
+            {isOwner ? 'By You' : `By ${article.ownerName}`}
           </span>
         </div>
 
@@ -460,11 +459,13 @@ export default function WikiArticlePage({
                     key={att.id}
                     type="button"
                     onClick={() => openAttachmentViewer(att)}
-                    className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-stone-200 bg-[#FAF8F5] hover:border-violet-300 hover:bg-violet-50/60 text-left transition max-w-full"
+                    className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-start gap-2 px-3 py-2 rounded-xl border border-stone-200 bg-[#FAF8F5] hover:border-violet-300 hover:bg-violet-50/60 text-left transition max-w-full min-w-0"
                   >
-                    <MaterialIcon name="description" className="text-[17px] text-violet-700 shrink-0" />
-                    <span className="font-semibold text-stone-800 truncate max-w-[220px] sm:max-w-[300px]">
-                      {att.fileName}
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <MaterialIcon name="description" className="text-[17px] text-violet-700 shrink-0" />
+                      <span className="font-semibold text-stone-800 truncate">
+                        {att.fileName}
+                      </span>
                     </span>
                     <span className="text-[11px] text-stone-500 font-mono shrink-0">
                       {formatFileSize(att.fileSize)}
@@ -841,7 +842,7 @@ export default function WikiArticlePage({
                   <MaterialIcon name="download" className="text-[18px]" />
                   <span>Download</span>
                 </button>
-                {canManage && !viewedAttachment.isPendingPreview && (
+                {isOwner && !viewedAttachment.isPendingPreview && (
                   <button
                     type="button"
                     onClick={() => {

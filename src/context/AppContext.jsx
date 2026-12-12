@@ -2991,7 +2991,6 @@ export function AppProvider({ children }) {
   };
 
   const directEditWikiArticle = async ({ articleId, title, summary, content, note, actor }) => {
-    const isAdmin = actor?.role?.toLowerCase() === 'admin';
     const editorId = actor?.id || authUser?.id || 'user';
     const editorName = actor?.name || 'Member';
 
@@ -2999,8 +2998,8 @@ export function AppProvider({ children }) {
       try {
         const current = (supabaseWikiData?.articles || []).find((a) => a.id === articleId);
         if (!current) return { ok: false, error: 'Article not found.' };
-        if (!isAdmin && current.ownerId !== authUser.id) {
-          return { ok: false, error: 'Only the article owner or an Admin can edit directly.' };
+        if (current.ownerId !== authUser.id) {
+          return { ok: false, error: 'Only the article owner can edit directly. Please send an edit request.' };
         }
         const nextVer = (current.version || 1) + 1;
         const { error: upErr } = await supabase
@@ -3037,8 +3036,8 @@ export function AppProvider({ children }) {
 
     const current = (latestDataRef.current.wikiArticles || []).find((a) => a.id === articleId);
     if (!current) return { ok: false, error: 'Article not found.' };
-    if (!isAdmin && current.ownerId !== editorId) {
-      return { ok: false, error: 'Only the article owner or an Admin can edit directly.' };
+    if (current.ownerId !== editorId) {
+      return { ok: false, error: 'Only the article owner can edit directly. Please send an edit request.' };
     }
 
     const nextVer = (current.version || 1) + 1;
