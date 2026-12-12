@@ -154,6 +154,12 @@ function normalizeState(rawState) {
     next.wikiEditRequests = migrated.editRequests;
     next.wikiAttachments = migrated.attachments;
   }
+  if (
+    (!Array.isArray(next.wikiAttachments) || next.wikiAttachments.length === 0) &&
+    (next.wikiArticles || []).some((a) => a.id === 'wikipost-git-workflow')
+  ) {
+    next.wikiAttachments = base.wikiAttachments;
+  }
   const todayIso = getLocalTodayIso();
   next.talks = (next.talks || []).map((t) => normalizeTalkStatus(t, todayIso));
   next.wikis =
@@ -904,7 +910,12 @@ export function AppProvider({ children }) {
       wikiArticles: supabaseWikiReady && supabaseWikiData ? supabaseWikiData.articles : data.wikiArticles,
       wikiVersions: supabaseWikiReady && supabaseWikiData ? supabaseWikiData.versions : data.wikiVersions,
       wikiEditRequests:
-        supabaseWikiReady && supabaseWikiData ? supabaseWikiData.editRequests : data.wikiEditRequests,
+        supabaseWikiReady && supabaseWikiData
+          ? [
+              ...(data.wikiEditRequests || []).filter((r) => r.requestType === 'document'),
+              ...supabaseWikiData.editRequests,
+            ]
+          : data.wikiEditRequests,
       wikiAttachments:
         supabaseWikiReady && supabaseWikiData ? supabaseWikiData.attachments : data.wikiAttachments,
     };
@@ -3229,6 +3240,25 @@ export function AppProvider({ children }) {
   };
 
   const withdrawWikiEditSuggestion = async (requestId, actor) => {
+    const localDocReq = (latestDataRef.current.wikiEditRequests || []).find(
+      (r) => r.id === requestId && r.requestType === 'document'
+    );
+    if (localDocReq) {
+      await applyLocalChange(
+        (prev) => ({
+          ...prev,
+          wikiEditRequests: (prev.wikiEditRequests || []).map((r) =>
+            r.id === requestId && r.requesterId === actor?.id
+              ? { ...r, status: 'withdrawn', reviewedAt: new Date().toISOString() }
+              : r
+          ),
+        }),
+        { immediate: true }
+      );
+      showToast('Request withdrawn.', 'info');
+      return;
+    }
+
     if (supabaseWikiReady && authUser) {
       try {
         const { error } = await supabase
@@ -3262,6 +3292,90 @@ export function AppProvider({ children }) {
 
   const acceptWikiEditSuggestion = async (requestId, comment = '', actor) => {
     const isAdmin = actor?.role?.toLowerCase() === 'admin';
+    const docReq = (latestDataRef.current.wikiEditRequests || []).find(
+      (r) => r.id === requestId && r.requestType === 'document'
+    );
+    if (docReq) {
+      const artList =
+        supabaseWikiReady && supabaseWikiData?.articles
+          ? supabaseWikiData.articles
+          : latestDataRef.current.wikiArticles || [];
+      const art = artList.find((a) => a.id === docReq.articleId);
+      if (!art) return { ok: false, error: 'Article not found.' };
+      const ownerMatch =
+        art.ownerId === actor?.id || (supabaseWikiReady && authUser && art.ownerId === authUser.id);
+      if (!ownerMatch) {
+        const msg = 'Only the wiki creator can approve adding this document.';
+        showToast(msg, 'info');
+        return { ok: false, error: msg };
+      }
+      if (docReq.status !== 'pending') {
+        return { ok: false, error: 'This request has already been reviewed.' };
+      }
+
+      const now = new Date().toISOString();
+      const proposed = Array.isArray(docReq.proposedAttachments) ? docReq.proposedAttachments : [];
+      if (supabaseWikiReady && authUser) {
+        try {
+          const filesToUpload = [];
+          for (const rec of proposed) {
+            if (!rec.dataUrl) continue;
+            const res = await fetch(rec.dataUrl);
+            const blob = await res.blob();
+            filesToUpload.push(
+              new File([blob], rec.fileName || 'document', {
+                type: rec.mimeType || 'application/octet-stream',
+              })
+            );
+          }
+          if (filesToUpload.length > 0) {
+            await uploadFilesToSupabaseWiki(art.id, filesToUpload, authUser.id);
+            await refreshSupabaseWiki();
+          }
+        } catch (err) {
+          const msg = friendlyWikiError(err);
+          showToast(msg, 'info');
+          return { ok: false, error: msg };
+        }
+      }
+
+      const notif = {
+        id: makeId('notif'),
+        scope: 'global',
+        groupId: null,
+        icon: 'attach_file',
+        title: 'Wiki Document Added',
+        body: `${actor?.name || art.ownerName} approved and stored ${proposed
+          .map((p) => p.fileName)
+          .join(', ')} on "${art.title}".`,
+        time: 'Just now',
+        read: false,
+      };
+      await applyLocalChange(
+        (prev) => ({
+          ...prev,
+          wikiAttachments:
+            supabaseWikiReady && authUser
+              ? prev.wikiAttachments
+              : [...(prev.wikiAttachments || []), ...proposed],
+          wikiEditRequests: (prev.wikiEditRequests || []).map((r) =>
+            r.id === requestId
+              ? {
+                  ...r,
+                  status: 'accepted',
+                  reviewerComment: comment || '',
+                  reviewedAt: now,
+                }
+              : r
+          ),
+          notifications: [notif, ...(prev.notifications || [])],
+        }),
+        { immediate: true }
+      );
+      showToast(`Document stored on "${art.title}", thanks ${docReq.requesterName}!`);
+      return { ok: true };
+    }
+
     if (supabaseWikiReady && authUser) {
       try {
         const req = (supabaseWikiData?.editRequests || []).find((r) => r.id === requestId);
@@ -3362,6 +3476,59 @@ export function AppProvider({ children }) {
 
   const declineWikiEditSuggestion = async (requestId, comment = '', actor) => {
     const isAdmin = actor?.role?.toLowerCase() === 'admin';
+    const docReq = (latestDataRef.current.wikiEditRequests || []).find(
+      (r) => r.id === requestId && r.requestType === 'document'
+    );
+    if (docReq) {
+      const artList =
+        supabaseWikiReady && supabaseWikiData?.articles
+          ? supabaseWikiData.articles
+          : latestDataRef.current.wikiArticles || [];
+      const art = artList.find((a) => a.id === docReq.articleId);
+      if (!art) return { ok: false, error: 'Article not found.' };
+      const ownerMatch =
+        art.ownerId === actor?.id || (supabaseWikiReady && authUser && art.ownerId === authUser.id);
+      if (!ownerMatch) {
+        const msg = 'Only the wiki creator can decline this document request.';
+        showToast(msg, 'info');
+        return { ok: false, error: msg };
+      }
+      const now = new Date().toISOString();
+      const notif = {
+        id: makeId('notif'),
+        scope: 'user',
+        groupId: null,
+        recipientId: docReq.requesterId,
+        recipientName: docReq.requesterName,
+        icon: 'cancel',
+        title: 'Wiki Document Request Declined',
+        body: `${actor?.name || art.ownerName} declined adding "${(docReq.proposedAttachments || [])
+          .map((p) => p.fileName)
+          .join(', ')}" to "${art.title}".`,
+        time: 'Just now',
+        read: false,
+      };
+      await applyLocalChange(
+        (prev) => ({
+          ...prev,
+          wikiEditRequests: (prev.wikiEditRequests || []).map((r) =>
+            r.id === requestId
+              ? {
+                  ...r,
+                  status: 'declined',
+                  reviewerComment: comment || '',
+                  reviewedAt: now,
+                }
+              : r
+          ),
+          notifications: [notif, ...(prev.notifications || [])],
+        }),
+        { immediate: true }
+      );
+      showToast('Document request declined.', 'info');
+      return { ok: true };
+    }
+
     if (supabaseWikiReady && authUser) {
       try {
         const { error } = await supabase.rpc('decline_edit_request', {
@@ -3423,13 +3590,70 @@ export function AppProvider({ children }) {
   };
 
   const addWikiAttachments = async (articleId, files, actor) => {
-    const isAdmin = actor?.role?.toLowerCase() === 'admin';
+    const actorId = supabaseWikiReady && authUser ? authUser.id : actor?.id || 'user';
+    const art =
+      supabaseWikiReady && supabaseWikiData?.articles
+        ? supabaseWikiData.articles.find((a) => a.id === articleId)
+        : (latestDataRef.current.wikiArticles || []).find((a) => a.id === articleId);
+    if (!art || art.archived) {
+      return { ok: false, error: 'Article is unavailable for documents.' };
+    }
+
+    const isCreator = art.ownerId === actorId;
+    if (!isCreator) {
+      const records = [];
+      for (const file of files || []) {
+        records.push(await fileToAttachmentRecord(articleId, file, actorId));
+      }
+      if (records.length === 0) {
+        return { ok: false, error: 'Please select at least one document.' };
+      }
+      const requesterName = actor?.name || 'Member';
+      const requesterRole = actor?.role || 'student';
+      const fileNames = records.map((r) => r.fileName).join(', ');
+      const docReq = {
+        id: makeId('wreq'),
+        requestType: 'document',
+        articleId,
+        baseVersion: art.version || 1,
+        proposedTitle: art.title,
+        proposedContent: art.content,
+        proposedAttachments: records,
+        note: `Request to attach document: ${fileNames}`,
+        requesterId: actorId,
+        requesterName,
+        requesterRole,
+        status: 'pending',
+        reviewerComment: '',
+        createdAt: new Date().toISOString(),
+        reviewedAt: null,
+      };
+      const notif = {
+        id: makeId('notif'),
+        scope: 'user',
+        groupId: null,
+        recipientId: art.ownerId,
+        recipientName: art.ownerName,
+        icon: 'attach_file',
+        title: 'Wiki Document Request',
+        body: `${requesterName} requested to add "${fileNames}" to "${art.title}".`,
+        time: 'Just now',
+        read: false,
+      };
+      await applyLocalChange(
+        (prev) => ({
+          ...prev,
+          wikiEditRequests: [docReq, ...(prev.wikiEditRequests || [])],
+          notifications: [notif, ...(prev.notifications || [])],
+        }),
+        { immediate: true }
+      );
+      showToast(`Sent to ${art.ownerName}. Document will be stored once approved.`);
+      return { ok: true, pendingApproval: true };
+    }
+
     if (supabaseWikiReady && authUser) {
       try {
-        const art = (supabaseWikiData?.articles || []).find((a) => a.id === articleId);
-        if (!art || (!isAdmin && art.ownerId !== authUser.id)) {
-          return { ok: false, error: 'Only the owner or an Admin can add documents.' };
-        }
         await uploadFilesToSupabaseWiki(articleId, files, authUser.id);
         await refreshSupabaseWiki();
         showToast('Document(s) uploaded.');
@@ -3439,13 +3663,9 @@ export function AppProvider({ children }) {
       }
     }
 
-    const art = (latestDataRef.current.wikiArticles || []).find((a) => a.id === articleId);
-    if (!art || (!isAdmin && art.ownerId !== actor?.id)) {
-      return { ok: false, error: 'Only the owner or an Admin can add documents.' };
-    }
     const records = [];
     for (const file of files || []) {
-      records.push(await fileToAttachmentRecord(articleId, file, actor?.id || 'user'));
+      records.push(await fileToAttachmentRecord(articleId, file, actorId));
     }
     await applyLocalChange(
       (prev) => ({

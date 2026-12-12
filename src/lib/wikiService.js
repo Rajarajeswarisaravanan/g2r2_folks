@@ -442,12 +442,13 @@ export function buildInitialWikiGardenFromLegacy(legacyPosts = [], legacyReqs = 
 
     if (p.attachment) {
       attachments.push({
-        id: `att-${articleId}-1`,
+        id: p.attachment.id || `att-${articleId}-1`,
         articleId,
         fileName: p.attachment.name,
         fileSize: (p.attachment.sizeKb || 1) * 1024,
         mimeType: p.attachment.mimeType || 'application/octet-stream',
         storagePath: '',
+        previewText: p.attachment.content || '',
         dataUrl: p.attachment.dataUrl || '',
         uploadedBy: p.ownerId || p.authorId || 'lead',
         createdAt,
@@ -616,6 +617,9 @@ export async function getWikiAttachmentDownloadUrl(att) {
 }
 
 export async function fileToAttachmentRecord(articleId, file, uploaderId) {
+  const isTextLike =
+    file.type?.startsWith('text/') || /\.(txt|csv|md|json)$/i.test(file.name || '');
+  const previewText = isTextLike ? await file.text().catch(() => '') : '';
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -626,6 +630,7 @@ export async function fileToAttachmentRecord(articleId, file, uploaderId) {
         fileSize: file.size,
         mimeType: file.type || 'application/octet-stream',
         storagePath: `${articleId}/${crypto.randomUUID()}-${file.name}`,
+        previewText,
         dataUrl: typeof reader.result === 'string' ? reader.result : '',
         uploadedBy: uploaderId,
         createdAt: new Date().toISOString(),

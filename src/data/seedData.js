@@ -601,7 +601,31 @@ export const INITIAL_WIKI_POSTS = [
     authorName: 'Aarav Mehta',
     authorEmail: 'aarav.mehta@g2r2.edu',
     authorRole: 'Team Lead',
-    attachment: null,
+    attachment: {
+      id: 'att-wikipost-git-workflow-1',
+      name: 'Git_Deployment_Quickstart_Checklist.txt',
+      sizeKb: 1,
+      mimeType: 'text/plain',
+      content:
+        'G2R2 Cohort - Git & Deployment Quickstart Checklist\n' +
+        '==================================================\n\n' +
+        '1. Always pull latest main before pushing new changes:\n' +
+        '   git pull origin main\n\n' +
+        '2. Keep secrets in .env.local and never commit credentials.\n\n' +
+        '3. Verify npm run build passes before submitting task evidence.\n\n' +
+        '4. Confirm Vercel production deployment succeeds cleanly.',
+      dataUrl:
+        'data:text/plain;charset=utf-8,' +
+        encodeURIComponent(
+          'G2R2 Cohort - Git & Deployment Quickstart Checklist\n' +
+            '==================================================\n\n' +
+            '1. Always pull latest main before pushing new changes:\n' +
+            '   git pull origin main\n\n' +
+            '2. Keep secrets in .env.local and never commit credentials.\n\n' +
+            '3. Verify npm run build passes before submitting task evidence.\n\n' +
+            '4. Confirm Vercel production deployment succeeds cleanly.'
+        ),
+    },
     createdAt: '2026-12-06',
     updatedAt: '2026-12-06',
     lastEditedBy: null,

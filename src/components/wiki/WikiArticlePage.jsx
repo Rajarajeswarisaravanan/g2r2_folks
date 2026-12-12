@@ -5,6 +5,7 @@ import {
   estimateReadingTime,
   formatFileSize,
   formatRelativeTime,
+  getWikiAttachmentDownloadUrl,
   renderSafeMarkdownToHtml,
   validateAttachmentFiles,
 } from '../../lib/wikiService';
@@ -52,9 +53,12 @@ export default function WikiArticlePage({
   const [reviewComments, setReviewComments] = useState({});
   const [celebrateMsg, setCelebrateMsg] = useState('');
 
-  // Attachment busy/error
+  // Attachment busy/error/viewer
   const [attBusy, setAttBusy] = useState(false);
   const [attError, setAttError] = useState('');
+  const [attNotice, setAttNotice] = useState('');
+  const [viewedAttachment, setViewedAttachment] = useState(null);
+  const [viewerLoading, setViewerLoading] = useState(false);
 
   const isAdmin = currentActor?.role?.toLowerCase() === 'admin';
   const isOwner = Boolean(article && currentActor && article.ownerId === currentActor.id);
@@ -68,7 +72,10 @@ export default function WikiArticlePage({
   const myPendingRequest = useMemo(
     () =>
       (articleRequests || []).find(
-        (r) => r.requesterId === currentActor?.id && r.status === 'pending'
+        (r) =>
+          r.requesterId === currentActor?.id &&
+          r.status === 'pending' &&
+          r.requestType !== 'document'
       ) || null,
     [articleRequests, currentActor]
   );
@@ -197,10 +204,40 @@ export default function WikiArticlePage({
     }
   };
 
+  const openAttachmentViewer = async (att) => {
+    setViewerLoading(true);
+    let url = att.dataUrl || '';
+    let textContent = att.previewText || '';
+    try {
+      if (!url && att.storagePath) {
+        url = (await getWikiAttachmentDownloadUrl(att)) || '';
+      }
+      if (!textContent && url && (att.mimeType?.startsWith('text/') || /\.(txt|csv|md|json)$/i.test(att.fileName || ''))) {
+        if (url.startsWith('data:text/')) {
+          const commaIdx = url.indexOf(',');
+          if (commaIdx !== -1) {
+            const header = url.slice(0, commaIdx);
+            const raw = url.slice(commaIdx + 1);
+            textContent = header.includes(';base64') ? atob(raw) : decodeURIComponent(raw);
+          }
+        } else if (url.startsWith('http')) {
+          const res = await fetch(url);
+          if (res.ok) textContent = await res.text();
+        }
+      }
+    } catch {
+      // fall back to basic file details
+    } finally {
+      setViewerLoading(false);
+      setViewedAttachment({ ...att, resolvedUrl: url, resolvedText: textContent });
+    }
+  };
+
   const handleAttachmentUpload = async (e) => {
     const fileList = e.target.files;
     if (!fileList?.length) return;
     setAttError('');
+    setAttNotice('');
     const check = validateAttachmentFiles(fileList, (attachments || []).length);
     if (!check.ok) {
       setAttError(check.error);
@@ -212,6 +249,10 @@ export default function WikiArticlePage({
       const res = await onAddAttachments(article.id, check.files);
       if (!res?.ok) {
         setAttError(res?.error || 'Could not upload document.');
+      } else if (res?.pendingApproval) {
+        setAttNotice(
+          `Request sent to ${article.ownerName}. The document will appear here once approved.`
+        );
       }
     } finally {
       setAttBusy(false);
@@ -362,92 +403,77 @@ export default function WikiArticlePage({
 
       {/* TAB 1: ARTICLE READING LAYOUT */}
       {activeTab === 'article' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Main Reading Column (max ~720px, 17-18px, 1.7 line-height) */}
-          <div className="lg:col-span-8 min-w-0 rounded-2xl sm:rounded-3xl bg-white border border-stone-200 p-4 sm:p-9 shadow-sm">
-            <div
-              className="wiki-prose mx-auto"
-              dangerouslySetInnerHTML={{ __html: renderedHtml }}
-            />
-          </div>
+        <div className="min-w-0 rounded-2xl sm:rounded-3xl bg-white border border-stone-200 p-4 sm:p-9 shadow-sm">
+          <div
+            className="wiki-prose mx-auto"
+            dangerouslySetInnerHTML={{ __html: renderedHtml }}
+          />
 
-          {/* Right Rail: Attachments */}
-          <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-6">
-
-            {/* Attachments card */}
-            <div className="rounded-2xl bg-white border border-stone-200 p-5 shadow-sm space-y-3 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                  Attachments ({(attachments || []).length})
-                </h2>
-                {canManage && (attachments || []).length < MAX_ATTACHMENTS_PER_ARTICLE && (
-                  <label className="cursor-pointer text-violet-700 font-semibold hover:underline">
-                    {attBusy ? 'Uploading...' : '+ Add file'}
-                    <input
-                      type="file"
-                      multiple
-                      disabled={attBusy}
-                      accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg,.webp,.txt"
-                      onChange={handleAttachmentUpload}
-                      className="hidden"
-                    />
-                  </label>
-                )}
+          {/* Documents section at the end of the wiki detail box container */}
+          <div className="mt-8 pt-6 border-t border-stone-100 max-w-[720px] mx-auto space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MaterialIcon name="attach_file" className="text-[17px] text-stone-500" />
+                <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
+                  Documents ({(attachments || []).length})
+                </span>
               </div>
-
-              {attError && (
-                <p className="text-[11px] font-medium text-rose-700 bg-rose-50 rounded-lg px-2.5 py-1.5">
-                  {attError}
-                </p>
-              )}
-
-              {(!attachments || attachments.length === 0) ? (
-                <p className="text-stone-500">No documents attached yet.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {attachments.map((att) => (
-                    <li
-                      key={att.id}
-                      className="rounded-xl border border-stone-200 bg-[#FAF8F5] p-2.5 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-semibold text-stone-800 truncate">
-                          {att.fileName}
-                        </p>
-                        <p className="text-[11px] text-stone-500 font-mono">
-                          {formatFileSize(att.fileSize)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onDownloadAttachment(att)}
-                          className="px-2.5 py-1 rounded-lg bg-violet-600 text-white font-semibold hover:bg-violet-700"
-                        >
-                          Download
-                        </button>
-                        {canManage && (
-                          <button
-                            type="button"
-                            onClick={() => onRemoveAttachment(att)}
-                            className="p-1 text-rose-600 hover:bg-rose-50 rounded"
-                            aria-label={`Remove ${att.fileName}`}
-                          >
-                            <MaterialIcon name="delete" className="text-[16px]" />
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {canManage && (
-                <p className="text-[11px] text-stone-400">
-                  {ALLOWED_ATTACHMENT_EXTS.join(', ')} · Max 10 MB · Up to {MAX_ATTACHMENTS_PER_ARTICLE} files
-                </p>
+              {!article.archived && (attachments || []).length < MAX_ATTACHMENTS_PER_ARTICLE && (
+                <label className="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-violet-50 text-violet-700 font-semibold hover:bg-violet-100 transition">
+                  <MaterialIcon name="upload_file" className="text-[15px]" />
+                  <span>{attBusy ? 'Sending...' : '+ Add document'}</span>
+                  <input
+                    type="file"
+                    multiple
+                    disabled={attBusy}
+                    accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg,.webp,.txt"
+                    onChange={handleAttachmentUpload}
+                    className="hidden"
+                  />
+                </label>
               )}
             </div>
-          </aside>
+
+            {!isOwner && !article.archived && (
+              <p className="text-[11px] text-stone-400">
+                Adding a document sends a notification to {article.ownerName} for approval before storing.
+              </p>
+            )}
+
+            {attError && (
+              <p className="text-[11px] font-medium text-rose-700 bg-rose-50 rounded-lg px-2.5 py-1.5">
+                {attError}
+              </p>
+            )}
+            {attNotice && (
+              <p className="text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                {attNotice}
+              </p>
+            )}
+
+            {(!attachments || attachments.length === 0) ? (
+              <p className="text-stone-400">No documents attached yet.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {attachments.map((att) => (
+                  <button
+                    key={att.id}
+                    type="button"
+                    onClick={() => openAttachmentViewer(att)}
+                    className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-stone-200 bg-[#FAF8F5] hover:border-violet-300 hover:bg-violet-50/60 text-left transition max-w-full"
+                  >
+                    <MaterialIcon name="description" className="text-[17px] text-violet-700 shrink-0" />
+                    <span className="font-semibold text-stone-800 truncate max-w-[220px] sm:max-w-[300px]">
+                      {att.fileName}
+                    </span>
+                    <span className="text-[11px] text-stone-500 font-mono shrink-0">
+                      {formatFileSize(att.fileSize)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -474,37 +500,71 @@ export default function WikiArticlePage({
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-bold text-stone-900">
-                        Suggested by {req.requesterName}{' '}
-                        <span className="text-xs font-normal text-stone-500">
-                          · {formatRelativeTime(req.createdAt)} · base v{req.baseVersion}
-                        </span>
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {req.requestType === 'document' && (
+                          <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-bold">
+                            Document Request
+                          </span>
+                        )}
+                        <p className="text-sm font-bold text-stone-900">
+                          {req.requestType === 'document' ? 'Requested by' : 'Suggested by'}{' '}
+                          {req.requesterName}{' '}
+                          <span className="text-xs font-normal text-stone-500">
+                            · {formatRelativeTime(req.createdAt)}
+                            {req.requestType !== 'document' ? ` · base v${req.baseVersion}` : ''}
+                          </span>
+                        </p>
+                      </div>
                       <p className="text-xs text-stone-700 mt-1 italic">
                         &ldquo;{req.note}&rdquo;
                       </p>
                     </div>
                   </div>
 
-                  {isStale && (
-                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs font-medium text-amber-900">
-                      ⚠️ This article changed since the suggestion was written (base v{req.baseVersion}, current v{article.version}). Diff below compares against the current text.
+                  {req.requestType === 'document' ? (
+                    <div className="space-y-2 rounded-xl bg-stone-50 border border-stone-200 p-3">
+                      {(req.proposedAttachments || []).map((att, idx) => (
+                        <div
+                          key={att.id || idx}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openAttachmentViewer({ ...att, isPendingPreview: true })}
+                            className="inline-flex items-center gap-2 font-semibold text-violet-700 hover:underline min-w-0"
+                          >
+                            <MaterialIcon name="description" className="text-[16px] shrink-0" />
+                            <span className="truncate">{att.fileName}</span>
+                          </button>
+                          <span className="text-[11px] font-mono text-stone-500 shrink-0">
+                            {formatFileSize(att.fileSize)}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  )}
+                  ) : (
+                    <>
+                      {isStale && (
+                        <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs font-medium text-amber-900">
+                          ⚠️ This article changed since the suggestion was written (base v{req.baseVersion}, current v{article.version}). Diff below compares against the current text.
+                        </div>
+                      )}
 
-                  {req.proposedTitle !== article.title && (
-                    <div className="text-xs bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2">
-                      <span className="font-semibold text-stone-500">Proposed title: </span>
-                      <span className="font-bold text-stone-900">{req.proposedTitle}</span>
-                    </div>
-                  )}
+                      {req.proposedTitle !== article.title && (
+                        <div className="text-xs bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2">
+                          <span className="font-semibold text-stone-500">Proposed title: </span>
+                          <span className="font-bold text-stone-900">{req.proposedTitle}</span>
+                        </div>
+                      )}
 
-                  <WikiDiffViewer
-                    oldText={article.content}
-                    newText={req.proposedContent}
-                    oldLabel={`Current (v${article.version})`}
-                    newLabel={`Suggested by ${req.requesterName}`}
-                  />
+                      <WikiDiffViewer
+                        oldText={article.content}
+                        newText={req.proposedContent}
+                        oldLabel={`Current (v${article.version})`}
+                        newLabel={`Suggested by ${req.requesterName}`}
+                      />
+                    </>
+                  )}
 
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2 border-t border-stone-100">
                     <input
@@ -540,7 +600,7 @@ export default function WikiArticlePage({
                         }}
                         className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
                       >
-                        Accept &amp; Publish
+                        {req.requestType === 'document' ? 'Accept & Store' : 'Accept & Publish'}
                       </button>
                     </div>
                   </div>
@@ -749,6 +809,90 @@ export default function WikiArticlePage({
             </button>
           </div>
         </form>
+      </ModalWrapper>
+
+      {/* DOCUMENT DISPLAY & DOWNLOAD MODAL */}
+      <ModalWrapper
+        open={Boolean(viewedAttachment)}
+        onClose={() => setViewedAttachment(null)}
+        title={viewedAttachment?.fileName || 'Document'}
+        subtitle={
+          viewedAttachment
+            ? `${formatFileSize(viewedAttachment.fileSize)} · ${
+                viewedAttachment.mimeType || 'Document'
+              }`
+            : ''
+        }
+        maxWidth="max-w-2xl"
+      >
+        {viewedAttachment && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-200">
+              <span className="text-xs text-stone-500">
+                Document preview
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onDownloadAttachment(viewedAttachment)}
+                  aria-label="Download document"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition"
+                >
+                  <MaterialIcon name="download" className="text-[18px]" />
+                  <span>Download</span>
+                </button>
+                {canManage && !viewedAttachment.isPendingPreview && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRemoveAttachment(viewedAttachment);
+                      setViewedAttachment(null);
+                    }}
+                    aria-label={`Remove ${viewedAttachment.fileName}`}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold"
+                  >
+                    <MaterialIcon name="delete" className="text-[16px]" />
+                    <span>Remove</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {viewerLoading ? (
+              <div className="py-10 text-center text-xs text-stone-500">
+                Loading document preview...
+              </div>
+            ) : viewedAttachment.mimeType?.startsWith('image/') && viewedAttachment.resolvedUrl ? (
+              <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 flex justify-center">
+                <img
+                  src={viewedAttachment.resolvedUrl}
+                  alt={viewedAttachment.fileName}
+                  className="max-h-[420px] rounded-lg object-contain"
+                />
+              </div>
+            ) : viewedAttachment.mimeType === 'application/pdf' && viewedAttachment.resolvedUrl ? (
+              <iframe
+                title={viewedAttachment.fileName}
+                src={viewedAttachment.resolvedUrl}
+                className="w-full h-[420px] rounded-xl border border-stone-200 bg-white"
+              />
+            ) : viewedAttachment.resolvedText ? (
+              <pre className="rounded-xl bg-stone-50 border border-stone-200 p-4 text-xs sm:text-sm font-mono text-stone-800 whitespace-pre-wrap max-h-96 overflow-y-auto">
+                {viewedAttachment.resolvedText}
+              </pre>
+            ) : (
+              <div className="rounded-xl border border-stone-200 bg-stone-50 p-6 text-center space-y-2">
+                <MaterialIcon name="description" className="text-[36px] text-violet-600" />
+                <p className="text-sm font-semibold text-stone-800">
+                  {viewedAttachment.fileName}
+                </p>
+                <p className="text-xs text-stone-500">
+                  Inline preview is unavailable for this format. Click the download icon above to save or open it.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
       </ModalWrapper>
     </div>
   );

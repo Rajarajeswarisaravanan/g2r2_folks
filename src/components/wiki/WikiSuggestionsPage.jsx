@@ -152,17 +152,26 @@ export default function WikiSuggestionsPage({
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => onNavigate(`/wiki/${art.slug}`)}
-                        className="inline-flex items-center gap-1.5 text-sm font-bold text-violet-700 hover:underline"
-                      >
-                        <span>{art.emoji || '📝'}</span>
-                        <span>{art.title}</span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(`/wiki/${art.slug}`)}
+                          className="inline-flex items-center gap-1.5 text-sm font-bold text-violet-700 hover:underline"
+                        >
+                          <span>{art.emoji || '📝'}</span>
+                          <span>{art.title}</span>
+                        </button>
+                        {req.requestType === 'document' && (
+                          <span className="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-bold">
+                            Document Request
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-stone-600">
-                        Suggested by <strong>{req.requesterName}</strong> ·{' '}
-                        {formatRelativeTime(req.createdAt)} · base v{req.baseVersion}
+                        {req.requestType === 'document' ? 'Requested by' : 'Suggested by'}{' '}
+                        <strong>{req.requesterName}</strong> ·{' '}
+                        {formatRelativeTime(req.createdAt)}
+                        {req.requestType !== 'document' ? ` · base v${req.baseVersion}` : ''}
                       </p>
                       <p className="text-sm text-stone-800 bg-stone-50 rounded-xl px-3 py-2 border border-stone-200">
                         &ldquo;{req.note}&rdquo;
@@ -170,24 +179,45 @@ export default function WikiSuggestionsPage({
                     </div>
                   </div>
 
-                  {isStale && (
-                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs font-medium text-amber-900">
-                      ⚠️ This article changed since the suggestion was written (written against v{req.baseVersion}, article is now v{art.version}). Comparing against current text:
+                  {req.requestType === 'document' ? (
+                    <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-1.5">
+                      {(req.proposedAttachments || []).map((att, idx) => (
+                        <div
+                          key={att.id || idx}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="inline-flex items-center gap-2 font-semibold text-stone-800 min-w-0">
+                            <MaterialIcon name="description" className="text-[16px] text-violet-700 shrink-0" />
+                            <span className="truncate">{att.fileName}</span>
+                          </span>
+                          <span className="text-[11px] font-mono text-stone-500 shrink-0">
+                            {Math.max(1, Math.round((att.fileSize || 1024) / 1024))} KB
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  )}
+                  ) : (
+                    <>
+                      {isStale && (
+                        <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs font-medium text-amber-900">
+                          ⚠️ This article changed since the suggestion was written (written against v{req.baseVersion}, article is now v{art.version}). Comparing against current text:
+                        </div>
+                      )}
 
-                  {req.proposedTitle !== art.title && (
-                    <div className="text-xs bg-violet-50 border border-violet-200 rounded-xl px-3.5 py-2 text-violet-900">
-                      <strong>Proposed title:</strong> {req.proposedTitle}
-                    </div>
-                  )}
+                      {req.proposedTitle !== art.title && (
+                        <div className="text-xs bg-violet-50 border border-violet-200 rounded-xl px-3.5 py-2 text-violet-900">
+                          <strong>Proposed title:</strong> {req.proposedTitle}
+                        </div>
+                      )}
 
-                  <WikiDiffViewer
-                    oldText={art.content}
-                    newText={req.proposedContent}
-                    oldLabel={`Current (v${art.version})`}
-                    newLabel={`Suggested by ${req.requesterName}`}
-                  />
+                      <WikiDiffViewer
+                        oldText={art.content}
+                        newText={req.proposedContent}
+                        oldLabel={`Current (v${art.version})`}
+                        newLabel={`Suggested by ${req.requesterName}`}
+                      />
+                    </>
+                  )}
 
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2 border-t border-stone-100">
                     <input
@@ -212,7 +242,7 @@ export default function WikiSuggestionsPage({
                         onClick={() => handleAccept(req)}
                         className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
                       >
-                        Accept
+                        {req.requestType === 'document' ? 'Accept & Store' : 'Accept'}
                       </button>
                     </div>
                   </div>
@@ -291,7 +321,7 @@ export default function WikiSuggestionsPage({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      {art && (
+                      {art && req.requestType !== 'document' && (
                         <button
                           type="button"
                           onClick={() =>
