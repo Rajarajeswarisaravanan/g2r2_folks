@@ -20,7 +20,6 @@ export default function WikiNewPage({
   const [customSlug, setCustomSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [summary, setSummary] = useState('');
-  const [category, setCategory] = useState('General');
   const [tagsInput, setTagsInput] = useState('');
   const [emoji, setEmoji] = useState('📝');
   const [originGroupId, setOriginGroupId] = useState('');
@@ -88,7 +87,7 @@ export default function WikiNewPage({
         title: title.trim(),
         slug: effectiveSlug,
         summary: summary.trim() || content.trim().split('\n')[0].replace(/^#+\s*/, '').slice(0, 140),
-        category: category.trim() || 'General',
+        category: 'General',
         tags: parsedTags,
         emoji,
         originGroupId: originGroupId || null,
@@ -106,7 +105,7 @@ export default function WikiNewPage({
   };
 
   return (
-    <div className="space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-3xl p-4 sm:p-7 border border-stone-200/80 max-w-4xl mx-auto">
+    <div className="space-y-5 sm:space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 border border-stone-200/80 max-w-4xl mx-auto overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <button
@@ -222,33 +221,18 @@ export default function WikiNewPage({
             />
           </div>
 
-          {/* Category + Tags */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                Category
-              </label>
-              <input
-                type="text"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                placeholder="Engineering, Guidelines, Security, AI..."
-                className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                Tags (comma-separated)
-              </label>
-              <input
-                type="text"
-                value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
-                placeholder="react, pwa, checklist"
-                className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm"
-              />
-            </div>
+          {/* Tags */}
+          <div>
+            <label className="block text-xs font-bold text-stone-700 mb-1">
+              Tags (optional, comma-separated)
+            </label>
+            <input
+              type="text"
+              value={tagsInput}
+              onChange={(e) => setTagsInput(e.target.value)}
+              placeholder="react, pwa, checklist"
+              className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm"
+            />
           </div>
         </div>
 
@@ -391,18 +375,18 @@ export default function WikiNewPage({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={() => onNavigate('/wiki')}
-            className="px-4 py-2.5 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-semibold text-stone-700"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-semibold text-stone-700"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={busy || isSlugTaken}
-            className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50"
           >
             {busy ? 'Publishing...' : 'Publish Article'}
           </button>

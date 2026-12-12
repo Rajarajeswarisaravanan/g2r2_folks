@@ -35,7 +35,7 @@ export default function WikiDiffViewer({
           {rows.map((r, idx) => (
             <div key={idx} className="grid grid-cols-1 sm:grid-cols-2">
               <div
-                className={`px-3 py-1 sm:border-r border-stone-200 whitespace-pre-wrap break-words flex gap-2 ${
+                className={`px-3 py-1 sm:border-r border-stone-200 whitespace-pre-wrap break-words min-w-0 flex gap-2 ${
                   r.left?.type === 'remove'
                     ? 'bg-rose-50 text-rose-900'
                     : r.left
@@ -52,7 +52,7 @@ export default function WikiDiffViewer({
               </div>
 
               <div
-                className={`px-3 py-1 whitespace-pre-wrap break-words flex gap-2 ${
+                className={`px-3 py-1 whitespace-pre-wrap break-words min-w-0 flex gap-2 ${
                   r.right?.type === 'add'
                     ? 'bg-emerald-50 text-emerald-900'
                     : r.right

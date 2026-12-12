@@ -256,22 +256,18 @@ export default function WikiArticlePage({
   };
 
   return (
-    <div className="space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-3xl p-4 sm:p-7 border border-stone-200/80">
+    <div className="space-y-5 sm:space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 border border-stone-200/80 max-w-full overflow-hidden">
       {/* Top Breadcrumb + Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs text-stone-600">
           <button
             type="button"
             onClick={() => onNavigate('/wiki')}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-stone-200 font-semibold text-stone-700 hover:text-violet-700"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-stone-200 font-semibold text-stone-700 hover:text-violet-700"
           >
             <MaterialIcon name="arrow_back" className="text-[15px]" />
-            Wiki
+            Back to Wiki
           </button>
-          <span>/</span>
-          <span className="font-semibold text-violet-700">
-            {article.category || 'General'}
-          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -325,23 +321,20 @@ export default function WikiArticlePage({
       </div>
 
       {/* Article Header */}
-      <header className="rounded-3xl bg-white border border-stone-200 p-6 sm:p-8 shadow-sm space-y-3">
+      <header className="rounded-2xl sm:rounded-3xl bg-white border border-stone-200 p-4 sm:p-8 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-3xl">{article.emoji || '📝'}</span>
+          <span className="text-2xl sm:text-3xl">{article.emoji || '📝'}</span>
           {article.archived && (
             <span className="px-2.5 py-0.5 rounded-full bg-stone-200 text-stone-800 text-xs font-semibold">
               Archived
             </span>
           )}
-          <span className="px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 text-xs font-semibold">
-            {article.category || 'General'}
-          </span>
           <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600 text-xs font-mono">
             v{article.version} · {estimateReadingTime(article.content)}
           </span>
         </div>
 
-        <h1 className="font-headline text-2xl sm:text-4xl font-extrabold text-stone-900 leading-tight">
+        <h1 className="font-headline text-xl sm:text-4xl font-extrabold text-stone-900 leading-tight break-words">
           {article.title}
         </h1>
 
@@ -444,7 +437,7 @@ export default function WikiArticlePage({
           )}
 
           {/* Main Reading Column (max ~720px, 17-18px, 1.7 line-height) */}
-          <div className="lg:col-span-8 rounded-3xl bg-white border border-stone-200 p-6 sm:p-9 shadow-sm">
+          <div className="lg:col-span-8 min-w-0 rounded-2xl sm:rounded-3xl bg-white border border-stone-200 p-4 sm:p-9 shadow-sm">
             <div
               className="wiki-prose mx-auto"
               dangerouslySetInnerHTML={{ __html: renderedHtml }}
@@ -941,7 +934,6 @@ export default function WikiArticlePage({
                 {[
                   { id: 'write', label: 'Write' },
                   { id: 'preview', label: 'Preview' },
-                  { id: 'diff', label: 'What changed' },
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -974,32 +966,7 @@ export default function WikiArticlePage({
                 }}
               />
             )}
-            {sugViewMode === 'diff' && (
-              <div className="p-3 bg-stone-50">
-                <WikiDiffViewer
-                  oldText={article.content}
-                  newText={sugContent}
-                  oldLabel={`Current (v${article.version})`}
-                  newLabel="Your Suggestion"
-                />
-              </div>
-            )}
           </div>
-
-          {/* Live side-by-side summary when editing */}
-          {sugViewMode !== 'diff' && sugContent !== article.content && (
-            <div className="space-y-1">
-              <span className="text-[11px] font-bold text-stone-500">
-                Live preview of what changed:
-              </span>
-              <WikiDiffViewer
-                oldText={article.content}
-                newText={sugContent}
-                oldLabel="Current"
-                newLabel="Your edit"
-              />
-            </div>
-          )}
 
           <div>
             <label className="block text-xs font-bold text-stone-700 mb-1">

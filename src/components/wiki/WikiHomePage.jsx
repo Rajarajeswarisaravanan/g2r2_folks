@@ -1,22 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
-  TOPIC_TILE_PALETTE,
   estimateReadingTime,
   formatRelativeTime,
-  getInitialsFromName,
 } from '../../lib/wikiService';
 import { MaterialIcon } from '../SharedUI';
-
-const TOPIC_EMOJIS = {
-  Engineering: '🛠️',
-  Guidelines: '📋',
-  General: '🌱',
-  AI: '🧠',
-  Cloud: '☁️',
-  Security: '🔐',
-  Frontend: '🎨',
-  Backend: '⚡',
-};
 
 export default function WikiHomePage({
   articles,
@@ -27,7 +14,6 @@ export default function WikiHomePage({
   onNavigate,
 }) {
   const [search, setSearch] = useState('');
-  const [selectedTopic, setSelectedTopic] = useState(null);
   const [showArchived, setShowArchived] = useState(false);
 
   const isAdmin = currentActor?.role?.toLowerCase() === 'admin';
@@ -46,166 +32,45 @@ export default function WikiHomePage({
     [articles, isAdmin, currentActor]
   );
 
-  const topics = useMemo(() => {
-    const counts = new Map();
-    activeArticles.forEach((art) => {
-      const cat = (art.category || 'General').trim();
-      if (cat) {
-        if (!counts.has(cat)) {
-          counts.set(cat, {
-            name: cat,
-            emoji: TOPIC_EMOJIS[cat] || art.emoji || '📚',
-            count: 0,
-          });
-        }
-        counts.get(cat).count += 1;
-      }
-      (art.tags || []).forEach((tag) => {
-        const clean = String(tag || '').trim();
-        if (!clean || clean === cat) return;
-        if (!counts.has(clean)) {
-          counts.set(clean, {
-            name: clean,
-            emoji: TOPIC_EMOJIS[clean] || '🏷️',
-            count: 0,
-          });
-        }
-        counts.get(clean).count += 1;
-      });
-    });
-    return Array.from(counts.values()).slice(0, 8);
-  }, [activeArticles]);
-
-  const filtered = useMemo(() => {
+  const filteredArticles = useMemo(() => {
     const pool = showArchived ? archivedArticles : activeArticles;
     const q = search.trim().toLowerCase();
-    return pool.filter((art) => {
-      if (selectedTopic) {
-        const matchesCat =
-          (art.category || '').toLowerCase() === selectedTopic.toLowerCase();
-        const matchesTag = (art.tags || []).some(
-          (t) => String(t).toLowerCase() === selectedTopic.toLowerCase()
-        );
-        if (!matchesCat && !matchesTag) return false;
-      }
+    const list = pool.filter((art) => {
       if (!q) return true;
       return (
         art.title.toLowerCase().includes(q) ||
         (art.summary || '').toLowerCase().includes(q) ||
         (art.tags || []).some((t) => String(t).toLowerCase().includes(q)) ||
-        (art.category || '').toLowerCase().includes(q)
+        (art.ownerName || '').toLowerCase().includes(q)
       );
     });
-  }, [activeArticles, archivedArticles, showArchived, search, selectedTopic]);
-
-  const recentlyUpdated = useMemo(
-    () =>
-      [...filtered].sort(
-        (a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)
-      ),
-    [filtered]
-  );
-
-  const newArticles = useMemo(
-    () =>
-      [...filtered].sort(
-        (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-      ),
-    [filtered]
-  );
-
-  // People who keep this wiki alive (owners + accepted contributors, no ranking/points)
-  const contributors = useMemo(() => {
-    const map = new Map();
-    activeArticles.forEach((art) => {
-      if (art.ownerName && !map.has(art.ownerId || art.ownerName)) {
-        map.set(art.ownerId || art.ownerName, {
-          id: art.ownerId || art.ownerName,
-          name: art.ownerName,
-          initials: getInitialsFromName(art.ownerName),
-        });
-      }
-      (art.contributors || []).forEach((c) => {
-        const key = c.id || c.name;
-        if (c.name && !map.has(key)) {
-          map.set(key, {
-            id: key,
-            name: c.name,
-            initials: getInitialsFromName(c.name),
-          });
-        }
-      });
-    });
-    return Array.from(map.values()).slice(0, 14);
-  }, [activeArticles]);
-
-  const renderCard = (art) => (
-    <button
-      key={art.id}
-      type="button"
-      onClick={() => onNavigate(`/wiki/${art.slug}`)}
-      className="group text-left rounded-2xl bg-white border border-stone-200/90 hover:border-violet-300 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4 focus:outline-none focus:ring-2 focus:ring-violet-400"
-    >
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <span className="h-11 w-11 rounded-2xl bg-amber-50 border border-amber-100 text-2xl flex items-center justify-center shrink-0">
-            {art.emoji || '📝'}
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5 justify-end">
-            {art.archived && (
-              <span className="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[10px] font-semibold">
-                Archived
-              </span>
-            )}
-            <span className="px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 text-[11px] font-semibold">
-              {art.category || 'General'}
-            </span>
-          </div>
-        </div>
-
-        <div>
-          <h3 className="font-headline text-base font-bold text-stone-900 group-hover:text-violet-700 transition leading-snug line-clamp-2">
-            {art.title}
-          </h3>
-          <p className="text-sm text-stone-600 mt-1.5 line-clamp-2 leading-relaxed">
-            {art.summary}
-          </p>
-        </div>
-      </div>
-
-      <div className="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
-        <span className="font-medium text-stone-700 truncate">
-          By {art.ownerName}
-        </span>
-        <span className="font-mono text-[11px]">
-          Updated {formatRelativeTime(art.updatedAt)} · {estimateReadingTime(art.content)}
-        </span>
-      </div>
-    </button>
-  );
+    return [...list].sort(
+      (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0)
+    );
+  }, [activeArticles, archivedArticles, showArchived, search]);
 
   return (
-    <div className="space-y-8 animate-surface-enter bg-[#FAF8F5] rounded-3xl p-4 sm:p-7 border border-stone-200/80">
+    <div className="space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 border border-stone-200/80 max-w-full overflow-hidden">
       {/* Top Friendly Hero Search & Actions */}
-      <section className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+      <section className="space-y-4 sm:space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100/80 text-violet-800 text-xs font-semibold">
-              🌱 Knowledge Garden · Shared Across All Teams
+              🌱 Shared Across All Teams
             </span>
             <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-stone-900 mt-2">
               Team Wiki
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => onNavigate('/wiki/suggestions')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 text-stone-700 hover:border-violet-300 hover:text-violet-800 text-xs sm:text-sm font-semibold shadow-sm transition"
+              className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 text-stone-700 hover:border-violet-300 hover:text-violet-800 text-xs sm:text-sm font-semibold shadow-sm transition"
             >
               <MaterialIcon name="inbox" className="text-[18px]" />
-              Suggestions
+              <span>Suggestions</span>
               {(pendingInboxCount > 0 || myPendingCount > 0) && (
                 <span className="px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-bold">
                   {pendingInboxCount || myPendingCount}
@@ -216,10 +81,10 @@ export default function WikiHomePage({
             <button
               type="button"
               onClick={() => onNavigate('/wiki/new')}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+              className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
             >
               <MaterialIcon name="edit_square" className="text-[18px]" />
-              Start an article
+              <span>Start an article</span>
             </button>
           </div>
         </div>
@@ -228,7 +93,7 @@ export default function WikiHomePage({
         <div className="relative">
           <MaterialIcon
             name="search"
-            className="text-[22px] text-stone-400 absolute left-4 top-1/2 -translate-y-1/2"
+            className="text-[20px] sm:text-[22px] text-stone-400 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2"
           />
           <input
             type="search"
@@ -236,7 +101,7 @@ export default function WikiHomePage({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="What do you want to learn today?"
             aria-label="What do you want to learn today?"
-            className="w-full rounded-2xl border border-stone-200 bg-white pl-12 pr-4 py-3.5 sm:py-4 text-base text-stone-800 placeholder:text-stone-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400"
+            className="w-full rounded-2xl border border-stone-200 bg-white pl-11 sm:pl-12 pr-4 py-3 sm:py-4 text-sm sm:text-base text-stone-800 placeholder:text-stone-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-violet-400 focus:border-violet-400"
           />
         </div>
 
@@ -245,13 +110,13 @@ export default function WikiHomePage({
           <button
             type="button"
             onClick={() => onNavigate('/wiki/suggestions')}
-            className="w-full text-left rounded-2xl border border-amber-200 bg-amber-50/90 hover:bg-amber-100/70 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 transition"
+            className="w-full text-left rounded-2xl border border-amber-200 bg-amber-50/90 hover:bg-amber-100/70 px-3.5 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 transition"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <span className="h-9 w-9 rounded-xl bg-amber-200/70 text-amber-900 flex items-center justify-center shrink-0 text-lg">
                 💌
               </span>
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-bold text-amber-950">
                   {pendingInboxCount}{' '}
                   {pendingInboxCount === 1
@@ -263,71 +128,19 @@ export default function WikiHomePage({
                 </p>
               </div>
             </div>
-            <span className="text-xs font-bold text-amber-900 inline-flex items-center gap-1">
+            <span className="text-xs font-bold text-amber-900 inline-flex items-center gap-1 shrink-0">
               Open inbox →
             </span>
           </button>
         )}
       </section>
 
-      {/* Browse by Topic */}
-      {topics.length > 0 && !showArchived && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-headline text-lg font-bold text-stone-800">
-              Browse by topic
-            </h2>
-            {selectedTopic && (
-              <button
-                type="button"
-                onClick={() => setSelectedTopic(null)}
-                className="text-xs font-semibold text-violet-700 hover:underline"
-              >
-                Show all topics
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {topics.map((topic, idx) => {
-              const palette = TOPIC_TILE_PALETTE[idx % TOPIC_TILE_PALETTE.length];
-              const isActive = selectedTopic === topic.name;
-              return (
-                <button
-                  key={topic.name}
-                  type="button"
-                  onClick={() =>
-                    setSelectedTopic((cur) => (cur === topic.name ? null : topic.name))
-                  }
-                  style={{
-                    backgroundColor: palette.bg,
-                    borderColor: isActive ? '#7C3AED' : palette.border,
-                    color: palette.text,
-                  }}
-                  className={`rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5 shadow-sm flex items-center justify-between gap-2 ${
-                    isActive ? 'ring-2 ring-violet-400' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-xl shrink-0">{topic.emoji}</span>
-                    <span className="text-sm font-bold truncate">{topic.name}</span>
-                  </div>
-                  <span
-                    style={{ backgroundColor: palette.badge }}
-                    className="px-2 py-0.5 rounded-full text-xs font-bold shrink-0"
-                  >
-                    {topic.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       {/* Owner/Admin Archived Toggle */}
       {archivedArticles.length > 0 && (
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-headline text-base sm:text-lg font-bold text-stone-800">
+            {showArchived ? 'Archived articles' : `Articles (${filteredArticles.length})`}
+          </h2>
           <button
             type="button"
             onClick={() => setShowArchived((s) => !s)}
@@ -335,7 +148,7 @@ export default function WikiHomePage({
           >
             {showArchived
               ? '← Back to active articles'
-              : `View archived (${archivedArticles.length})`}
+              : `Archived (${archivedArticles.length})`}
           </button>
         </div>
       )}
@@ -357,31 +170,28 @@ export default function WikiHomePage({
             </div>
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : filteredArticles.length === 0 ? (
         /* Illustrated Empty State */
-        <div className="rounded-3xl bg-white border border-stone-200 p-12 text-center space-y-3">
-          <div className="mx-auto h-16 w-16 rounded-3xl bg-violet-50 text-4xl flex items-center justify-center">
+        <div className="rounded-2xl sm:rounded-3xl bg-white border border-stone-200 p-8 sm:p-12 text-center space-y-3">
+          <div className="mx-auto h-14 w-14 sm:h-16 sm:w-16 rounded-3xl bg-violet-50 text-3xl sm:text-4xl flex items-center justify-center">
             🌿
           </div>
-          <h3 className="font-headline text-lg font-bold text-stone-900">
+          <h3 className="font-headline text-base sm:text-lg font-bold text-stone-900">
             No articles here yet. Be the first to write one!
           </h3>
-          <p className="text-sm text-stone-500 max-w-md mx-auto">
-            {search || selectedTopic
-              ? 'Try clearing your search or topic filter, or start a brand new guide for everyone.'
+          <p className="text-xs sm:text-sm text-stone-500 max-w-md mx-auto">
+            {search
+              ? 'Try clearing your search, or start a brand new guide for everyone.'
               : 'Share a project guide, debugging trick, or study note with the whole cohort.'}
           </p>
-          <div className="pt-2 flex justify-center gap-2">
-            {(search || selectedTopic) && (
+          <div className="pt-2 flex flex-wrap justify-center gap-2">
+            {search && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearch('');
-                  setSelectedTopic(null);
-                }}
+                onClick={() => setSearch('')}
                 className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-semibold text-stone-700"
               >
-                Clear filters
+                Clear search
               </button>
             )}
             <button
@@ -394,57 +204,52 @@ export default function WikiHomePage({
           </div>
         </div>
       ) : (
-        <div className="space-y-8">
-          {/* Recently Updated */}
-          <section className="space-y-3">
-            <h2 className="font-headline text-lg font-bold text-stone-800">
-              {showArchived ? 'Archived articles' : 'Recently updated'}
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {recentlyUpdated.map(renderCard)}
-            </div>
-          </section>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+          {filteredArticles.map((art) => (
+            <button
+              key={art.id}
+              type="button"
+              onClick={() => onNavigate(`/wiki/${art.slug}`)}
+              className="group text-left rounded-2xl bg-white border border-stone-200/90 hover:border-violet-300 p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3.5 sm:gap-4 focus:outline-none focus:ring-2 focus:ring-violet-400 min-w-0"
+            >
+              <div className="space-y-2.5 sm:space-y-3 min-w-0">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-amber-50 border border-amber-100 text-xl sm:text-2xl flex items-center justify-center shrink-0">
+                    {art.emoji || '📝'}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5 justify-end">
+                    {art.archived && (
+                      <span className="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[10px] font-semibold">
+                        Archived
+                      </span>
+                    )}
+                    <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-mono">
+                      v{art.version || 1}
+                    </span>
+                  </div>
+                </div>
 
-          {/* New Articles */}
-          {!showArchived && newArticles.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="font-headline text-lg font-bold text-stone-800">
-                New articles
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {newArticles.slice(0, 6).map(renderCard)}
+                <div className="min-w-0">
+                  <h3 className="font-headline text-sm sm:text-base font-bold text-stone-900 group-hover:text-violet-700 transition leading-snug line-clamp-2 break-words">
+                    {art.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-stone-600 mt-1 line-clamp-2 leading-relaxed break-words">
+                    {art.summary}
+                  </p>
+                </div>
               </div>
-            </section>
-          )}
-        </div>
-      )}
 
-      {/* People who keep this wiki alive (No ranking, no points) */}
-      {contributors.length > 0 && (
-        <section className="rounded-2xl bg-white border border-stone-200/80 p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="font-headline text-sm font-bold text-stone-800">
-              People who keep this wiki alive
-            </h2>
-            <p className="text-xs text-stone-500 mt-0.5">
-              Authors and contributors who shared articles or accepted improvements
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {contributors.map((person) => (
-              <div
-                key={person.id}
-                title={person.name}
-                className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[#FAF8F5] border border-stone-200 text-xs font-medium text-stone-700"
-              >
-                <span className="h-6 w-6 rounded-full bg-violet-600 text-white text-[10px] font-bold flex items-center justify-center">
-                  {person.initials}
+              <div className="pt-2.5 sm:pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:text-xs text-stone-500">
+                <span className="font-medium text-stone-700 truncate max-w-[140px]">
+                  By {art.ownerName}
                 </span>
-                <span>{person.name}</span>
+                <span className="font-mono text-[10px] sm:text-[11px] truncate">
+                  {formatRelativeTime(art.updatedAt)} · {estimateReadingTime(art.content)}
+                </span>
               </div>
-            ))}
-          </div>
-        </section>
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );

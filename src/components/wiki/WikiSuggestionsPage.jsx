@@ -62,7 +62,7 @@ export default function WikiSuggestionsPage({
   };
 
   return (
-    <div className="space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-3xl p-4 sm:p-7 border border-stone-200/80">
+    <div className="space-y-5 sm:space-y-6 animate-surface-enter bg-[#FAF8F5] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 border border-stone-200/80 max-w-full overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <button
@@ -81,11 +81,11 @@ export default function WikiSuggestionsPage({
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-white border border-stone-200 p-1 gap-1 shadow-sm">
+        <div className="inline-flex w-full sm:w-auto rounded-xl bg-white border border-stone-200 p-1 gap-1 shadow-sm">
           <button
             type="button"
             onClick={() => setActiveTab('inbox')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
               activeTab === 'inbox'
                 ? 'bg-violet-600 text-white'
                 : 'text-stone-600 hover:text-stone-900'
@@ -96,7 +96,7 @@ export default function WikiSuggestionsPage({
           <button
             type="button"
             onClick={() => setActiveTab('mine')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
               activeTab === 'mine'
                 ? 'bg-violet-600 text-white'
                 : 'text-stone-600 hover:text-stone-900'
