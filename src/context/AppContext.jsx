@@ -1056,7 +1056,9 @@ export function AppProvider({ children }) {
     ];
     const adminMatch = adminCandidates.find(
       (a) =>
-        (a.username?.toLowerCase() === ident || a.email?.toLowerCase() === ident) &&
+        (a.username?.toLowerCase() === ident ||
+          a.name?.trim().toLowerCase() === ident ||
+          a.email?.toLowerCase() === ident) &&
         a.password === pass
     );
     if (adminMatch) return { type: 'admin', account: adminMatch };
@@ -1064,17 +1066,18 @@ export function AppProvider({ children }) {
     const leadMatch = stateSnapshot.teams.find(
       (t) =>
         !t.archived &&
-        (t.leadEmail?.toLowerCase() === ident ||
+        ((t.leadDno && t.leadDno.trim().toLowerCase() === ident) ||
           t.leadName?.trim().toLowerCase() === ident ||
-          (t.leadDno && t.leadDno.trim().toLowerCase() === ident)) &&
+          t.leadEmail?.toLowerCase() === ident) &&
         t.temporaryPassword === pass
     );
     if (leadMatch) return { type: 'lead', team: leadMatch };
 
     const studentMatch = stateSnapshot.students.find(
       (s) =>
-        (s.email?.trim().toLowerCase() === ident ||
-          (s.dno && s.dno.trim().toLowerCase() === ident)) &&
+        ((s.dno && s.dno.trim().toLowerCase() === ident) ||
+          s.name?.trim().toLowerCase() === ident ||
+          s.email?.trim().toLowerCase() === ident) &&
         s.password === pass
     );
     if (studentMatch) return { type: 'student', student: studentMatch };
@@ -1086,7 +1089,61 @@ export function AppProvider({ children }) {
     const ident = String(identifierInput || '').trim().toLowerCase();
     const pass = String(passwordInput || '');
     if (!ident || !pass) {
-      return { ok: false, error: 'Please enter your email and password.' };
+      return { ok: false, error: 'Please enter your D.No / Username and password.' };
+    }
+
+    if (isSupabaseConfigured && !hasLoadedRemoteRef.current && hydratePromiseRef.current) {
+      await hydratePromiseRef.current;
+    }
+
+    // Team Leads must strictly use the Admin-provided password
+    const leadTeamCandidate = (latestDataRef.current.teams || []).find(
+      (t) =>
+        !t.archived &&
+        ((t.leadDno && t.leadDno.trim().toLowerCase() === ident) ||
+          t.leadName?.trim().toLowerCase() === ident ||
+          t.leadEmail?.toLowerCase() === ident)
+    );
+    if (
+      leadTeamCandidate &&
+      leadTeamCandidate.temporaryPassword &&
+      pass !== leadTeamCandidate.temporaryPassword
+    ) {
+      return {
+        ok: false,
+        error: 'Invalid password. Only the Admin-provided Team Lead password is valid.',
+      };
+    }
+
+    const appStateMatch = matchCredentials(latestDataRef.current, ident, pass);
+
+    if (appStateMatch?.type === 'admin') {
+      setAdminPage('teams');
+      setAuthRole('admin');
+      showToast(`Signed in as ${appStateMatch.account.name}.`);
+      return { ok: true, role: 'admin' };
+    }
+
+    if (appStateMatch?.type === 'lead') {
+      setLeadGroupId(appStateMatch.team.id);
+      setLeadPage('dashboard');
+      setAuthRole('lead');
+      showToast(`Signed in to ${appStateMatch.team.name}.`);
+      return { ok: true, role: 'lead' };
+    }
+
+    if (appStateMatch?.type === 'student') {
+      setCurrentStudentId(appStateMatch.student.id);
+      if (appStateMatch.student.groupIds.length === 1) {
+        setActiveGroupId(appStateMatch.student.groupIds[0]);
+        setStudentPage('tasks');
+      } else {
+        setActiveGroupId(null);
+        setStudentPage('overview');
+      }
+      setAuthRole('student');
+      showToast(`Welcome back, ${appStateMatch.student.name}.`);
+      return { ok: true, role: 'student' };
     }
 
     if (isSupabaseConfigured && supabase) {
@@ -1141,11 +1198,7 @@ export function AppProvider({ children }) {
           setLeadGroupId(assignedGroup);
           setLeadPage('dashboard');
           setAuthRole('lead');
-          showToast(
-            userProfile?.must_change_password
-              ? 'First login detected — please set a new password.'
-              : `Signed in as ${userProfile?.full_name || 'Team Lead'}.`
-          );
+          showToast(`Signed in as ${userProfile?.full_name || 'Team Lead'}.`);
           return { ok: true, role: 'lead' };
         }
 
@@ -1162,59 +1215,17 @@ export function AppProvider({ children }) {
           setStudentPage('overview');
         }
         setAuthRole('student');
-        showToast(`Welcome back, ${userProfile?.full_name || authData.user.email}.`);
+        showToast(`Welcome back, ${userProfile?.full_name || 'Student'}.`);
         return { ok: true, role: 'student' };
       }
 
-      if (!hasLoadedRemoteRef.current && hydratePromiseRef.current) {
-        await hydratePromiseRef.current;
-      }
-
-      const demoMatch = matchCredentials(latestDataRef.current, ident, pass);
-      if (!demoMatch) {
-        return {
-          ok: false,
-          error: authErr?.message || 'Invalid credentials. Check your email and password.',
-        };
-      }
+      return {
+        ok: false,
+        error: authErr?.message || 'Invalid credentials. Check your D.No / Username and password.',
+      };
     }
 
-    if (isSupabaseConfigured && !hasLoadedRemoteRef.current && hydratePromiseRef.current) {
-      await hydratePromiseRef.current;
-    }
-
-    const match = matchCredentials(latestDataRef.current, ident, pass);
-
-    if (match?.type === 'admin') {
-      setAdminPage('teams');
-      setAuthRole('admin');
-      showToast(`Signed in as ${match.account.name}.`);
-      return { ok: true, role: 'admin' };
-    }
-
-    if (match?.type === 'lead') {
-      setLeadGroupId(match.team.id);
-      setLeadPage('dashboard');
-      setAuthRole('lead');
-      showToast(`Signed in to ${match.team.name}.`);
-      return { ok: true, role: 'lead' };
-    }
-
-    if (match?.type === 'student') {
-      setCurrentStudentId(match.student.id);
-      if (match.student.groupIds.length === 1) {
-        setActiveGroupId(match.student.groupIds[0]);
-        setStudentPage('tasks');
-      } else {
-        setActiveGroupId(null);
-        setStudentPage('overview');
-      }
-      setAuthRole('student');
-      showToast(`Welcome back, ${match.student.name}.`);
-      return { ok: true, role: 'student' };
-    }
-
-    return { ok: false, error: 'Invalid credentials. Check your email and password.' };
+    return { ok: false, error: 'Invalid credentials. Check your D.No / Username and password.' };
   };
 
   const changeLeadPassword = async (newPassword) => {
@@ -1951,8 +1962,8 @@ export function AppProvider({ children }) {
         (prev) => ({ ...prev, teams: [item, ...prev.teams.filter((t) => t.id !== id)] }),
         { immediate: true }
       );
-      showToast(`Team "${name}" (${teamCode}) created. Lead login: ${resolvedLeadEmail}`);
-      return { ok: true, groupId: id, teamCode, themeColor, leadEmail: resolvedLeadEmail };
+      showToast(`Team "${name}" (${teamCode}) created.`);
+      return { ok: true, groupId: id, teamCode, themeColor };
     }
 
     const item = {
@@ -1978,8 +1989,8 @@ export function AppProvider({ children }) {
       showToast(`Team saved locally only — database error: ${res.error}`, 'info');
       return { ok: false, error: res.error };
     }
-    showToast(`Team "${name}" (${teamCode}) created & synced. Lead login: ${resolvedLeadEmail}`);
-    return { ok: true, groupId: id, teamCode, themeColor, leadEmail: resolvedLeadEmail };
+    showToast(`Team "${name}" (${teamCode}) created & synced.`);
+    return { ok: true, groupId: id, teamCode, themeColor };
   };
 
   const updateTeam = async (teamId, patch) => {
@@ -2156,43 +2167,32 @@ export function AppProvider({ children }) {
       (cleanDno ? `${cleanDno.toLowerCase().replace(/[^a-z0-9]+/g, '')}@g2r2.edu` : '');
 
     if (isSupabaseConfigured && supabase && authUser) {
-      const { data: targetProf, error: lookupErr } = await supabase
+      const { data: targetProf } = await supabase
         .from('profiles')
         .select('*')
         .ilike('email', cleanEmail)
         .maybeSingle();
 
-      if (lookupErr) {
-        showToast(`Lookup failed: ${lookupErr.message}`, 'info');
-        return;
-      }
-
-      if (!targetProf) {
-        showToast(
-          `No registered account found for ${cleanEmail}. Create the user in Supabase Authentication or use a registered student email.`,
-          'info'
+      if (targetProf) {
+        const { error: memErr } = await supabase.from('group_members').upsert(
+          {
+            group_id: teamId,
+            user_id: targetProf.user_id,
+            membership_role: 'member',
+            status: 'active',
+          },
+          { onConflict: 'group_id,user_id' }
         );
+
+        if (memErr) {
+          showToast(`Could not add student to team: ${memErr.message}`, 'info');
+          return;
+        }
+
+        await hydrateRelationalData();
+        showToast(`Added ${targetProf.full_name || cleanDno} to team roster & synced.`);
         return;
       }
-
-      const { error: memErr } = await supabase.from('group_members').upsert(
-        {
-          group_id: teamId,
-          user_id: targetProf.user_id,
-          membership_role: 'member',
-          status: 'active',
-        },
-        { onConflict: 'group_id,user_id' }
-      );
-
-      if (memErr) {
-        showToast(`Could not add student to team: ${memErr.message}`, 'info');
-        return;
-      }
-
-      await hydrateRelationalData();
-      showToast(`Added ${targetProf.full_name || cleanEmail} to team roster & synced.`);
-      return;
     }
 
     const dupDnoConflict = cleanDno
@@ -2397,6 +2397,36 @@ export function AppProvider({ children }) {
     showToast('TalkUp declined with feedback sent to student.', 'info');
   };
 
+  const completeTalkUp = (talkId) => {
+    applyLocalChange(
+      (prev) => {
+        const target = prev.talks.find((t) => t.id === talkId);
+        const notif = target
+          ? {
+              id: makeId('notif'),
+              scope: 'group',
+              groupId: target.groupId,
+              teamName: target.teamName || 'Team',
+              icon: 'check_circle',
+              title: `TalkUp Completed: ${target.topic}`,
+              body: `"${target.topic}" for ${target.teamName || 'your team'} is marked completed.`,
+              time: 'Just now',
+              read: false,
+            }
+          : null;
+        return {
+          ...prev,
+          talks: prev.talks.map((t) =>
+            t.id === talkId ? { ...t, status: 'Completed' } : t
+          ),
+          notifications: notif ? [notif, ...(prev.notifications || [])] : prev.notifications,
+        };
+      },
+      { immediate: true }
+    );
+    showToast('TalkUp marked as completed.');
+  };
+
   const clearAllData = async () => {
     const fresh = buildDefaultState();
     await applyLocalChange(fresh, { immediate: true });
@@ -2576,14 +2606,15 @@ export function AppProvider({ children }) {
   };
 
   // Admin Profile & Password Update
-  const updateAdminProfile = async ({ name, email, currentPassword, newPassword }) => {
+  const updateAdminProfile = async ({ name, username, email, currentPassword, newPassword }) => {
     const cleanName = String(name || '').trim();
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    if (!cleanName || !cleanEmail) {
-      return { ok: false, error: 'Name and Email are required.' };
+    const currentCfg = latestDataRef.current.adminConfig || buildDefaultAdminConfig();
+    const cleanUsername = String(username || currentCfg.username || 'admin').trim().toLowerCase();
+    const cleanEmail = String(email || currentCfg.email || 'admin@g2r2.edu').trim().toLowerCase();
+    if (!cleanName || !cleanUsername) {
+      return { ok: false, error: 'Name and Username are required.' };
     }
 
-    const currentCfg = latestDataRef.current.adminConfig || buildDefaultAdminConfig();
     if (newPassword) {
       if (newPassword.length < 6) {
         return { ok: false, error: 'New password must be at least 6 characters.' };
@@ -2602,13 +2633,14 @@ export function AppProvider({ children }) {
     if (isSupabaseConfigured && supabase && authUser) {
       await supabase
         .from('profiles')
-        .update({ full_name: cleanName, email: cleanEmail })
+        .update({ full_name: cleanName })
         .eq('user_id', authUser.id);
     }
 
     const nextCfg = {
       ...currentCfg,
       name: cleanName,
+      username: cleanUsername,
       email: cleanEmail,
       password: newPassword ? newPassword : currentCfg.password,
     };
@@ -2765,7 +2797,7 @@ export function AppProvider({ children }) {
     profile,
     memberships,
     allProfiles,
-    mustChangePassword: Boolean(profile?.must_change_password),
+    mustChangePassword: false,
     authRole,
     setAuthRole,
     currentStudent,
@@ -2843,6 +2875,7 @@ export function AppProvider({ children }) {
     reviewGlobalWikiEditRequest,
     acceptTalkUp,
     declineTalkUp,
+    completeTalkUp,
     clearAllData,
   };
 

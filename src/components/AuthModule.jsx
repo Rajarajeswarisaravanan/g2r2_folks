@@ -8,7 +8,7 @@ export default function AuthModule() {
     signInWithCredentials,
   } = useApp();
 
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPass, setShowLoginPass] = useState(false);
   const [loginError, setLoginError] = useState('');
@@ -21,7 +21,7 @@ export default function AuthModule() {
     setLoginError('');
     setAuthBusy(true);
     try {
-      const result = await signInWithCredentials(loginEmail, loginPassword);
+      const result = await signInWithCredentials(loginIdentifier, loginPassword);
       if (!result.ok) {
         setLoginError(result.error);
       }
@@ -31,7 +31,7 @@ export default function AuthModule() {
   };
 
   const applyDemoCredential = (cred) => {
-    setLoginEmail(cred.identifier);
+    setLoginIdentifier(cred.identifier);
     setLoginPassword(cred.password);
     setLoginError('');
   };
@@ -84,17 +84,17 @@ export default function AuthModule() {
             <form onSubmit={handleSignIn} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-on-surface mb-1">
-                  Username or Email
+                  D.No or Username
                 </label>
                 <input
                   type="text"
                   required
-                  value={loginEmail}
+                  value={loginIdentifier}
                   onChange={(e) => {
-                    setLoginEmail(e.target.value);
+                    setLoginIdentifier(e.target.value);
                     setLoginError('');
                   }}
-                  placeholder="admin or name@g2r2.edu"
+                  placeholder="e.g., 24UCS101 or admin"
                   className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
               </div>

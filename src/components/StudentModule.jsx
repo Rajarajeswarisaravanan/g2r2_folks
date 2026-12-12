@@ -154,7 +154,7 @@ export default function StudentModule() {
   const studentActor = {
     id: currentStudent?.id || 'student',
     name: currentStudent?.name || 'Student',
-    email: currentStudent?.email || '',
+    dno: currentStudent?.dno || '',
     role: 'Student',
   };
 

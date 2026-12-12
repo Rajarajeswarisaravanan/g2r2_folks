@@ -105,7 +105,7 @@ export default function LeadModule() {
   const leadActor = {
     id: profile?.user_id || leadGroup?.leadId || 'lead',
     name: profile?.full_name || leadGroup?.leadName || 'Team Lead',
-    email: profile?.email || leadGroup?.leadEmail || '',
+    dno: leadGroup?.leadDno || '',
     role: 'Team Lead',
   };
 
