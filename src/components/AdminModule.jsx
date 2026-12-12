@@ -57,6 +57,8 @@ export default function AdminModule() {
   const [teamBusy, setTeamBusy] = useState(false);
   const [teamError, setTeamError] = useState('');
   const [showTempPass, setShowTempPass] = useState(false);
+  const [leadSearchActive, setLeadSearchActive] = useState(false);
+  const [leadSearchQuery, setLeadSearchQuery] = useState('');
   const [archiveTarget, setArchiveTarget] = useState(null);
   const [addStudentOpen, setAddStudentOpen] = useState(false);
   const [studentForm, setStudentForm] = useState({ dno: '', name: '', email: '', password: '' });
@@ -178,6 +180,8 @@ export default function AdminModule() {
   const openAddTeam = () => {
     setEditingTeam(null);
     setShowTempPass(false);
+    setLeadSearchActive(false);
+    setLeadSearchQuery('');
     setTeamError('');
     setTeamForm({
       name: '',
@@ -193,6 +197,8 @@ export default function AdminModule() {
   const openEditTeam = (team) => {
     setEditingTeam(team);
     setShowTempPass(false);
+    setLeadSearchActive(false);
+    setLeadSearchQuery('');
     setTeamError('');
     setTeamForm({
       name: team.name,
@@ -305,11 +311,10 @@ export default function AdminModule() {
             setSelectedTeamId(null);
             setMobileNavOpen(false);
           }}
-          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
-            adminPage === 'teams'
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${adminPage === 'teams'
               ? 'bg-admin-primary text-white shadow-sm'
               : 'text-admin-ink-variant hover:bg-admin-surface-low hover:text-admin-ink'
-          }`}
+            }`}
         >
           <MaterialIcon name="groups" className="text-[19px]" />
           Students &amp; Teams
@@ -321,11 +326,10 @@ export default function AdminModule() {
             setAdminPage('users');
             setMobileNavOpen(false);
           }}
-          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
-            adminPage === 'users'
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${adminPage === 'users'
               ? 'bg-admin-primary text-white shadow-sm'
               : 'text-admin-ink-variant hover:bg-admin-surface-low hover:text-admin-ink'
-          }`}
+            }`}
         >
           <MaterialIcon name="upload_file" className="text-[19px]" />
           User Management
@@ -337,22 +341,20 @@ export default function AdminModule() {
             setAdminPage('hub');
             setMobileNavOpen(false);
           }}
-          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
-            adminPage === 'hub'
+          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold transition ${adminPage === 'hub'
               ? 'bg-admin-primary text-white shadow-sm'
               : 'text-admin-ink-variant hover:bg-admin-surface-low hover:text-admin-ink'
-          }`}
+            }`}
         >
           <span className="inline-flex items-center gap-2.5">
             <MaterialIcon name="hub" className="text-[19px]" />
             Hub
           </span>
           <span
-            className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-              adminPage === 'hub'
+            className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${adminPage === 'hub'
                 ? 'bg-white/20 text-white'
                 : 'bg-admin-secondary text-white'
-            }`}
+              }`}
           >
             {pendingTalkUps.length}
           </span>
@@ -364,11 +366,10 @@ export default function AdminModule() {
             setAdminPage('wiki');
             setMobileNavOpen(false);
           }}
-          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
-            adminPage === 'wiki'
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${adminPage === 'wiki'
               ? 'bg-admin-primary text-white shadow-sm'
               : 'text-admin-ink-variant hover:bg-admin-surface-low hover:text-admin-ink'
-          }`}
+            }`}
         >
           <MaterialIcon name="menu_book" className="text-[19px]" />
           Wiki
@@ -389,11 +390,10 @@ export default function AdminModule() {
             setAdminPage('profile');
             setMobileNavOpen(false);
           }}
-          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
-            adminPage === 'profile'
+          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${adminPage === 'profile'
               ? 'bg-admin-primary text-white shadow-sm'
               : 'text-admin-ink-variant hover:bg-admin-surface-low hover:text-admin-ink'
-          }`}
+            }`}
         >
           <MaterialIcon name="manage_accounts" className="text-[19px]" />
           Profile
@@ -558,16 +558,6 @@ export default function AdminModule() {
                                   >
                                     {team.teamCode || team.id}
                                   </span>
-                                  <span
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/75"
-                                    style={{ color: theme.dark }}
-                                  >
-                                    <span
-                                      className="h-2 w-2 rounded-full"
-                                      style={{ backgroundColor: theme.primary }}
-                                    />
-                                    {theme.name}
-                                  </span>
                                 </div>
                                 <h2
                                   className="font-admin-headline text-base font-bold"
@@ -702,12 +692,6 @@ export default function AdminModule() {
                                     style={{ color: teamTheme.text }}
                                   >
                                     ID: {selectedTeam.teamCode || selectedTeam.id}
-                                  </span>
-                                  <span
-                                    className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80"
-                                    style={{ color: teamTheme.primary }}
-                                  >
-                                    Theme: {teamTheme.name}
                                   </span>
                                 </div>
                                 <h1 className="font-admin-headline text-xl sm:text-2xl font-bold text-admin-ink">
@@ -1018,11 +1002,10 @@ export default function AdminModule() {
                     key={tab.id}
                     type="button"
                     onClick={() => setAdminHubTab(tab.id)}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                      adminHubTab === tab.id
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${adminHubTab === tab.id
                         ? 'bg-admin-primary text-white shadow-sm'
                         : 'text-admin-ink-variant hover:text-admin-ink'
-                    }`}
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -1101,11 +1084,10 @@ export default function AdminModule() {
                             key={iso}
                             type="button"
                             onClick={() => setSelectedCalDate(iso)}
-                            className={`h-14 sm:h-20 rounded-lg border p-1 sm:p-1.5 text-left flex flex-col justify-between transition ${
-                              isSelected
+                            className={`h-14 sm:h-20 rounded-lg border p-1 sm:p-1.5 text-left flex flex-col justify-between transition ${isSelected
                                 ? 'border-admin-primary ring-2 ring-admin-primary/25 bg-admin-surface-low'
                                 : 'border-admin-outline-variant bg-white hover:bg-admin-surface-low/60'
-                            }`}
+                              }`}
                           >
                             <span className="text-xs font-semibold tabular-nums">
                               {day}
@@ -1708,29 +1690,121 @@ export default function AdminModule() {
               className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">Team lead</label>
-            <input
-              type="text"
-              required
-              value={teamForm.leadName}
-              onChange={(e) => setTeamForm((p) => ({ ...p, leadName: e.target.value }))}
-              placeholder="e.g., Lead Full Name"
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold mb-1">
-              Lead D.No (optional — prevents leading 2 teams)
-            </label>
-            <input
-              type="text"
-              value={teamForm.leadDno}
-              onChange={(e) => setTeamForm((p) => ({ ...p, leadDno: e.target.value }))}
-              placeholder="e.g., 24UCS101"
-              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
-            />
-          </div>
+          {(() => {
+            const leadQueryRaw = leadSearchQuery.trim();
+            const leadQueryLower = leadQueryRaw.toLowerCase();
+            const leadQueryUpper = leadQueryRaw.toUpperCase();
+            const leadRecommendations =
+              leadSearchActive && leadQueryRaw
+                ? data.students
+                  .filter(
+                    (s) =>
+                      String(s.dno || '').toUpperCase().includes(leadQueryUpper) ||
+                      String(s.name || '').toLowerCase().includes(leadQueryLower) ||
+                      String(s.email || '').toLowerCase().includes(leadQueryLower)
+                  )
+                  .slice(0, 6)
+                : [];
+
+            return (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Lead D.No (optional — search student or enter D.No)
+                  </label>
+                  <input
+                    type="text"
+                    value={teamForm.leadDno}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLeadSearchQuery(val);
+                      setLeadSearchActive(true);
+                      setTeamForm((p) => ({ ...p, leadDno: val }));
+                    }}
+                    placeholder="e.g., 24UCS101"
+                    className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Team lead</label>
+                  <input
+                    type="text"
+                    required
+                    value={teamForm.leadName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLeadSearchQuery(val);
+                      setLeadSearchActive(true);
+                      setTeamForm((p) => ({ ...p, leadName: val }));
+                    }}
+                    placeholder="Type student name or select below"
+                    className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+                  />
+                  {leadRecommendations.length > 0 && (
+                    <div className="mt-1.5 rounded-lg border border-admin-outline-variant bg-slate-50 p-1.5 space-y-1 max-h-44 overflow-y-auto">
+                      <p className="px-2 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-admin-ink-variant">
+                        Recommended Students ({leadRecommendations.length})
+                      </p>
+                      {leadRecommendations.map((s) => {
+                        const otherLeadTeam = activeTeams.find(
+                          (t) =>
+                            (!editingTeam || t.id !== editingTeam.id) &&
+                            ((s.dno &&
+                              t.leadDno &&
+                              t.leadDno.toUpperCase() === s.dno.toUpperCase()) ||
+                              (t.leadEmail &&
+                                s.email &&
+                                t.leadEmail.toLowerCase() === s.email.toLowerCase()))
+                        );
+                        const isLeadElsewhere = Boolean(otherLeadTeam);
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            disabled={isLeadElsewhere}
+                            onClick={() => {
+                              if (isLeadElsewhere) return;
+                              setTeamForm((p) => ({
+                                ...p,
+                                leadDno: s.dno || '',
+                                leadName: s.name || '',
+                                leadEmail: s.email || '',
+                              }));
+                              setLeadSearchActive(false);
+                            }}
+                            className={`w-full text-left rounded-md border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors ${isLeadElsewhere
+                                ? 'bg-slate-100 border-slate-200 opacity-60 cursor-not-allowed'
+                                : 'bg-white hover:bg-purple-50 border-slate-200 hover:border-purple-300'
+                              }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-admin-ink truncate">
+                                <span className="font-mono text-admin-primary mr-1.5">
+                                  {s.dno || 'NO-DNO'}
+                                </span>
+                                {s.name}
+                              </p>
+                              <p className="text-[11px] text-admin-ink-variant truncate">
+                                {s.email}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${isLeadElsewhere
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-purple-100 text-purple-700'
+                                }`}
+                            >
+                              {isLeadElsewhere ? `Lead: ${otherLeadTeam.name}` : 'Select'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
           <div>
             <label className="block text-xs font-semibold mb-1">
               Team lead email
@@ -1775,12 +1849,11 @@ export default function AdminModule() {
               <p className="text-[11px] text-admin-ink-variant mt-1 font-admin-mono">
                 Lead sign-in email:{' '}
                 {teamForm.leadEmail.trim().toLowerCase() ||
-                  `${
-                    teamForm.leadName
-                      .trim()
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, '.')
-                      .replace(/^\.+|\.+$/g, '') || 'lead'
+                  `${teamForm.leadName
+                    .trim()
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '.')
+                    .replace(/^\.+|\.+$/g, '') || 'lead'
                   }@g2r2.edu`}
               </p>
             )}
@@ -1818,8 +1891,8 @@ export default function AdminModule() {
               {teamBusy
                 ? 'Saving...'
                 : editingTeam
-                ? 'Save Changes'
-                : 'Create Team'}
+                  ? 'Save Changes'
+                  : 'Create Team'}
             </button>
           </div>
         </form>
@@ -1869,20 +1942,26 @@ export default function AdminModule() {
           const nameOrDnoLower = studentForm.dno.trim().toLowerCase();
           const exactDnoMatch = dnoQuery
             ? data.students.find(
-                (s) => String(s.dno || '').trim().toUpperCase() === dnoQuery
-              )
+              (s) => String(s.dno || '').trim().toUpperCase() === dnoQuery
+            )
             : null;
           const dnoRecommendations = dnoQuery
             ? data.students
-                .filter(
-                  (s) =>
-                    String(s.dno || '').toUpperCase().includes(dnoQuery) ||
-                    String(s.name || '').toLowerCase().includes(nameOrDnoLower)
-                )
-                .slice(0, 6)
+              .filter(
+                (s) =>
+                  String(s.dno || '').toUpperCase().includes(dnoQuery) ||
+                  String(s.name || '').toLowerCase().includes(nameOrDnoLower)
+              )
+              .slice(0, 6)
             : [];
+          const exactInSelectedTeam = Boolean(
+            exactDnoMatch &&
+            selectedTeam &&
+            (exactDnoMatch.groupIds || []).includes(selectedTeam.id)
+          );
           const isAlreadyAutoFilled =
             exactDnoMatch &&
+            !exactInSelectedTeam &&
             studentForm.name === (exactDnoMatch.name || '') &&
             studentForm.email === (exactDnoMatch.email || '');
 
@@ -1890,7 +1969,7 @@ export default function AdminModule() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!selectedTeam) return;
+                if (!selectedTeam || exactInSelectedTeam) return;
                 addStudentToTeam(selectedTeam.id, studentForm);
                 setAddStudentOpen(false);
               }}
@@ -1907,10 +1986,15 @@ export default function AdminModule() {
                     const cleanNext = nextDno.trim().toUpperCase();
                     const matched = cleanNext
                       ? data.students.find(
-                          (s) => String(s.dno || '').trim().toUpperCase() === cleanNext
-                        )
+                        (s) => String(s.dno || '').trim().toUpperCase() === cleanNext
+                      )
                       : null;
-                    if (matched) {
+                    const matchedInTeam = Boolean(
+                      matched &&
+                      selectedTeam &&
+                      (matched.groupIds || []).includes(selectedTeam.id)
+                    );
+                    if (matched && !matchedInTeam) {
                       setStudentForm({
                         dno: matched.dno || nextDno,
                         name: matched.name || '',
@@ -1936,15 +2020,20 @@ export default function AdminModule() {
                         <button
                           key={s.id}
                           type="button"
-                          onClick={() =>
+                          disabled={inSelectedTeam}
+                          onClick={() => {
+                            if (inSelectedTeam) return;
                             setStudentForm({
                               dno: s.dno || '',
                               name: s.name || '',
                               email: s.email || '',
                               password: '',
-                            })
-                          }
-                          className="w-full text-left rounded-md bg-white hover:bg-purple-50 border border-slate-200 hover:border-purple-300 px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors"
+                            });
+                          }}
+                          className={`w-full text-left rounded-md border px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors ${inSelectedTeam
+                              ? 'bg-slate-100 border-slate-200 opacity-60 cursor-not-allowed'
+                              : 'bg-white hover:bg-purple-50 border-slate-200 hover:border-purple-300'
+                            }`}
                         >
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-admin-ink truncate">
@@ -1958,11 +2047,10 @@ export default function AdminModule() {
                             </p>
                           </div>
                           <span
-                            className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              inSelectedTeam
+                            className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${inSelectedTeam
                                 ? 'bg-amber-100 text-amber-800'
                                 : 'bg-purple-100 text-purple-700'
-                            }`}
+                              }`}
                           >
                             {inSelectedTeam ? 'In team' : 'Add'}
                           </span>
@@ -2020,7 +2108,8 @@ export default function AdminModule() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold"
+                  disabled={exactInSelectedTeam}
+                  className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Add Student
                 </button>
@@ -2243,8 +2332,8 @@ export default function AdminModule() {
           addStudentMode === 'choose'
             ? 'Choose how you want to add students'
             : addStudentMode === 'manual'
-            ? 'Enter student details manually'
-            : 'Import students from CSV or Excel'
+              ? 'Enter student details manually'
+              : 'Import students from CSV or Excel'
         }
       >
         {addStudentMode === 'choose' && (
@@ -2289,22 +2378,20 @@ export default function AdminModule() {
               <button
                 type="button"
                 onClick={() => setAddStudentMode('manual')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
-                  addStudentMode === 'manual'
+                className={`px-3 py-1 rounded-md text-xs font-semibold transition ${addStudentMode === 'manual'
                     ? 'bg-white text-admin-primary shadow-sm'
                     : 'text-admin-ink-variant hover:text-admin-ink'
-                }`}
+                  }`}
               >
                 Manually Add
               </button>
               <button
                 type="button"
                 onClick={() => setAddStudentMode('csv')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition ${
-                  addStudentMode === 'csv'
+                className={`px-3 py-1 rounded-md text-xs font-semibold transition ${addStudentMode === 'csv'
                     ? 'bg-white text-admin-primary shadow-sm'
                     : 'text-admin-ink-variant hover:text-admin-ink'
-                }`}
+                  }`}
               >
                 Upload CSV / Excel
               </button>
@@ -2469,11 +2556,10 @@ export default function AdminModule() {
                         </span>
                       </div>
                       <span
-                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                          row.valid
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${row.valid
                             ? 'bg-success-container text-on-success-container'
                             : 'bg-error-container text-on-error-container'
-                        }`}
+                          }`}
                       >
                         {row.valid ? 'Ready' : 'Invalid'}
                       </span>
@@ -2604,9 +2690,8 @@ export default function AdminModule() {
               setAdminPage('teams');
               setSelectedTeamId(null);
             }}
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-              adminPage === 'teams' ? 'text-admin-primary' : 'text-admin-ink-variant'
-            }`}
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${adminPage === 'teams' ? 'text-admin-primary' : 'text-admin-ink-variant'
+              }`}
           >
             <MaterialIcon
               name="groups"
@@ -2619,9 +2704,8 @@ export default function AdminModule() {
           <button
             type="button"
             onClick={() => setAdminPage('users')}
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-              adminPage === 'users' ? 'text-admin-primary' : 'text-admin-ink-variant'
-            }`}
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${adminPage === 'users' ? 'text-admin-primary' : 'text-admin-ink-variant'
+              }`}
           >
             <MaterialIcon
               name="upload_file"
@@ -2634,9 +2718,8 @@ export default function AdminModule() {
           <button
             type="button"
             onClick={() => setAdminPage('hub')}
-            className={`relative flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-              adminPage === 'hub' ? 'text-admin-primary' : 'text-admin-ink-variant'
-            }`}
+            className={`relative flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${adminPage === 'hub' ? 'text-admin-primary' : 'text-admin-ink-variant'
+              }`}
           >
             <MaterialIcon
               name="hub"
@@ -2654,9 +2737,8 @@ export default function AdminModule() {
           <button
             type="button"
             onClick={() => setAdminPage('wiki')}
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-              adminPage === 'wiki' ? 'text-admin-primary' : 'text-admin-ink-variant'
-            }`}
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${adminPage === 'wiki' ? 'text-admin-primary' : 'text-admin-ink-variant'
+              }`}
           >
             <MaterialIcon
               name="menu_book"
@@ -2669,9 +2751,8 @@ export default function AdminModule() {
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold ${
-              adminPage === 'profile' ? 'text-admin-primary' : 'text-admin-ink-variant'
-            }`}
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold ${adminPage === 'profile' ? 'text-admin-primary' : 'text-admin-ink-variant'
+              }`}
           >
             <MaterialIcon name="menu" className="text-[20px]" />
             <span>Menu</span>
