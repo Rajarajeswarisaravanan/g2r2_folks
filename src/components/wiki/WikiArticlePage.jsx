@@ -662,29 +662,26 @@ export default function WikiArticlePage({
           <div className="lg:col-span-8 space-y-5">
             {activeVersion && (
               <>
-                <div className="rounded-2xl bg-white border border-stone-200 p-5 shadow-sm space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-headline text-base font-bold text-stone-900">
-                        Diff: v{activeVersion.version}
-                        {previousVersionForActive
-                          ? ` vs v${previousVersionForActive.version}`
-                          : ' (Initial version)'}
-                      </h3>
-                      <p className="text-xs text-stone-500">
-                        {activeVersion.editorName} · {activeVersion.note}
-                      </p>
+                {previousVersionForActive && (
+                  <div className="rounded-2xl bg-white border border-stone-200 p-5 shadow-sm space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-headline text-base font-bold text-stone-900">
+                          Diff: v{activeVersion.version} vs v{previousVersionForActive.version}
+                        </h3>
+                        <p className="text-xs text-stone-500">
+                          {activeVersion.editorName} · {activeVersion.note}
+                        </p>
+                      </div>
                     </div>
+                    <WikiDiffViewer
+                      oldText={previousVersionForActive.content || ''}
+                      newText={activeVersion.content}
+                      oldLabel={`v${previousVersionForActive.version}`}
+                      newLabel={`v${activeVersion.version}`}
+                    />
                   </div>
-                  <WikiDiffViewer
-                    oldText={previousVersionForActive?.content || ''}
-                    newText={activeVersion.content}
-                    oldLabel={
-                      previousVersionForActive ? `v${previousVersionForActive.version}` : 'Empty'
-                    }
-                    newLabel={`v${activeVersion.version}`}
-                  />
-                </div>
+                )}
 
                 <div className="rounded-2xl bg-white border border-stone-200 p-6 shadow-sm space-y-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-stone-500 block">

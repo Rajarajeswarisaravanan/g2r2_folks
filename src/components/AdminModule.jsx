@@ -104,6 +104,12 @@ export default function AdminModule() {
   const [selectedCalDate, setSelectedCalDate] = useState(null);
   const [declineTarget, setDeclineTarget] = useState(null);
   const [declineReason, setDeclineReason] = useState('');
+  const [scheduleTarget, setScheduleTarget] = useState(null);
+  const [scheduleForm, setScheduleForm] = useState({
+    date: '2026-12-20',
+    time: '06:00 PM',
+    meetingLink: '',
+  });
 
   const activeTeams = useMemo(
     () => data.teams.filter((t) => !t.archived),
@@ -111,7 +117,7 @@ export default function AdminModule() {
   );
 
   const pendingTalkUps = useMemo(
-    () => data.talks.filter((t) => t.status === 'Pending' || t.status === 'Lead approved'),
+    () => data.talks.filter((t) => t.status === 'Lead approved'),
     [data.talks]
   );
 
@@ -1193,15 +1199,22 @@ export default function AdminModule() {
                                 {t.topic}
                               </h3>
                               <p className="text-xs text-slate-700">{t.reason}</p>
-                              {(t.status === 'Lead approved' || t.status === 'Pending') && (
+                              {t.status === 'Lead approved' && (
                                 <div className="flex gap-2 pt-1">
                                   <button
                                     type="button"
-                                    onClick={() => acceptTalkUp(t.id)}
+                                    onClick={() => {
+                                      setScheduleTarget(t);
+                                      setScheduleForm({
+                                        date: t.scheduledDate || t.proposedDate || '2026-12-20',
+                                        time: t.scheduledTime || '06:00 PM',
+                                        meetingLink: t.meetingLink || '',
+                                      });
+                                    }}
                                     style={{ backgroundColor: theme.primary, color: theme.onPrimary || '#FFFFFF' }}
                                     className="px-3 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90"
                                   >
-                                    Accept
+                                    Schedule
                                   </button>
                                   <button
                                     type="button"
@@ -1368,7 +1381,7 @@ export default function AdminModule() {
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            {isPending && (
+                            {t.status === 'Lead approved' && (
                               <>
                                 <button
                                   type="button"
@@ -1382,13 +1395,25 @@ export default function AdminModule() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => acceptTalkUp(t.id)}
+                                  onClick={() => {
+                                    setScheduleTarget(t);
+                                    setScheduleForm({
+                                      date: t.scheduledDate || t.proposedDate || '2026-12-20',
+                                      time: t.scheduledTime || '06:00 PM',
+                                      meetingLink: t.meetingLink || '',
+                                    });
+                                  }}
                                   style={{ backgroundColor: theme.primary, color: theme.onPrimary || '#FFFFFF' }}
                                   className="px-4 py-2 rounded-lg text-xs font-semibold hover:opacity-90 transition"
                                 >
-                                  Accept
+                                  Schedule TalkUp
                                 </button>
                               </>
+                            )}
+                            {t.status === 'Pending' && (
+                              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/85 text-slate-600">
+                                Awaiting Lead Approval
+                              </span>
                             )}
                             {t.status === 'Scheduled' && (
                               <button
@@ -2325,7 +2350,7 @@ export default function AdminModule() {
 
               return (
                 <>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-xl bg-admin-surface-low p-3">
                       <span className="font-admin-mono text-xl font-bold block tabular-nums">
                         {completedSubs.length}
@@ -2340,14 +2365,6 @@ export default function AdminModule() {
                       </span>
                       <span className="text-xs text-admin-ink-variant">
                         Talk Requests
-                      </span>
-                    </div>
-                    <div className="rounded-xl bg-admin-surface-low p-3">
-                      <span className="font-admin-mono text-xl font-bold block tabular-nums">
-                        {stuWikis}
-                      </span>
-                      <span className="text-xs text-admin-ink-variant">
-                        Wiki Posts
                       </span>
                     </div>
                   </div>
@@ -2692,6 +2709,80 @@ export default function AdminModule() {
             Remove Student
           </button>
         </div>
+      </ModalWrapper>
+
+      {/* SCHEDULE TALKUP MODAL (ADMIN ONLY SETS DATE) */}
+      <ModalWrapper
+        open={Boolean(scheduleTarget)}
+        onClose={() => setScheduleTarget(null)}
+        title="Schedule TalkUp"
+        subtitle={scheduleTarget ? `${scheduleTarget.teamName} · ${scheduleTarget.topic}` : ''}
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!scheduleTarget || !scheduleForm.date) return;
+            acceptTalkUp(scheduleTarget.id, scheduleForm);
+            setScheduleTarget(null);
+          }}
+          className="space-y-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold mb-1">Talk Date *</label>
+              <input
+                type="date"
+                required
+                value={scheduleForm.date}
+                onChange={(e) =>
+                  setScheduleForm((p) => ({ ...p, date: e.target.value }))
+                }
+                className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">Time *</label>
+              <input
+                type="text"
+                required
+                value={scheduleForm.time}
+                onChange={(e) =>
+                  setScheduleForm((p) => ({ ...p, time: e.target.value }))
+                }
+                placeholder="06:00 PM"
+                className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Meeting Link (optional)</label>
+            <input
+              type="url"
+              value={scheduleForm.meetingLink}
+              onChange={(e) =>
+                setScheduleForm((p) => ({ ...p, meetingLink: e.target.value }))
+              }
+              placeholder="https://meet.google.com/..."
+              className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setScheduleTarget(null)}
+              className="px-4 py-2 rounded-lg border border-admin-outline-variant text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-admin-primary text-white text-xs font-semibold"
+            >
+              Confirm &amp; Schedule
+            </button>
+          </div>
+        </form>
       </ModalWrapper>
 
       {/* DECLINE TALKUP MODAL */}

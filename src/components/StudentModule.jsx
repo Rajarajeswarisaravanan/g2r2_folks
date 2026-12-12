@@ -114,10 +114,8 @@ export default function StudentModule() {
     submitTaskEvidence,
     publishBuild,
     deleteBuild,
-    rsvpMeetup,
     submitTalkRequest,
     toggleTalkVote,
-    rateCompletedTalk,
     signOut,
     showToast,
     isOnline,
@@ -145,11 +143,9 @@ export default function StudentModule() {
   const [buildTech, setBuildTech] = useState('');
 
   // Group Hub states
-  const [goingExpandedId, setGoingExpandedId] = useState(null);
   const [talkTopic, setTalkTopic] = useState('');
   const [talkSpeaker, setTalkSpeaker] = useState('');
   const [talkReason, setTalkReason] = useState('');
-  const [ratingDrafts, setRatingDrafts] = useState({});
 
   const activeTheme = getTeamTheme(activeGroup);
   const studentActor = {
@@ -244,15 +240,7 @@ export default function StudentModule() {
   );
 
   const activeTalkRequests = useMemo(
-    () =>
-      groupTalks
-        .filter((t) => t.status !== 'Completed')
-        .sort((a, b) => b.votes.length - a.votes.length),
-    [groupTalks]
-  );
-
-  const completedTalks = useMemo(
-    () => groupTalks.filter((t) => t.status === 'Completed'),
+    () => [...groupTalks].sort((a, b) => b.votes.length - a.votes.length),
     [groupTalks]
   );
 
@@ -1307,7 +1295,7 @@ export default function StudentModule() {
                     />
                   </div>
                   <p className="text-sm text-on-surface-variant">
-                    Group meetups, RSVPs, attendance history &amp; talk requests
+                    Group meetups &amp; talk requests
                   </p>
                 </div>
 
@@ -1343,24 +1331,19 @@ export default function StudentModule() {
                     onCopyLink={copyMeetingLink}
                   />
 
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    {/* Upcoming Meetups Cards */}
-                    <div className="space-y-3">
-                      <h2 className="font-headline text-base font-bold text-on-surface">
-                        Upcoming Meetups
-                      </h2>
-                      {groupMeetups
-                        .filter((m) => m.status === 'Scheduled')
-                        .map((m) => {
-                          const myRsvp = m.rsvps?.[currentStudent?.id] || '';
-                          const goingIds = Object.entries(m.rsvps || {})
-                            .filter(([, v]) => v === 'Going')
-                            .map(([id]) => id);
-                          const goingMembers = data.students.filter((s) =>
-                            goingIds.includes(s.id)
-                          );
-
-                          return (
+                  <div className="space-y-3">
+                    <h2 className="font-headline text-base font-bold text-on-surface">
+                      Upcoming Meetups
+                    </h2>
+                    {groupMeetups.filter((m) => m.status === 'Scheduled').length === 0 ? (
+                      <div className="rounded-xl bg-surface-bright border border-outline-variant p-6 text-center text-xs text-on-surface-variant">
+                        No upcoming meetups scheduled for your team yet.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {groupMeetups
+                          .filter((m) => m.status === 'Scheduled')
+                          .map((m) => (
                             <div
                               key={m.id}
                               className="rounded-xl bg-surface-bright border border-outline-variant p-4 space-y-3 shadow-subtle"
@@ -1381,7 +1364,7 @@ export default function StudentModule() {
                                   {m.description}
                                 </p>
                               </div>
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-on-surface-variant pt-2 border-t border-outline-variant">
                                 <span>{m.location}</span>
                                 {m.meetingLink && (
                                   <button
@@ -1393,89 +1376,10 @@ export default function StudentModule() {
                                   </button>
                                 )}
                               </div>
-
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-outline-variant">
-                                <div className="flex flex-wrap gap-1.5">
-                                  {['Going', 'Maybe', 'Not going'].map((choice) => (
-                                    <button
-                                      key={choice}
-                                      type="button"
-                                      onClick={() => rsvpMeetup(m.id, choice)}
-                                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
-                                        myRsvp === choice
-                                          ? 'bg-primary text-on-primary border-primary'
-                                          : 'bg-surface border-outline-variant text-on-surface-variant hover:text-on-surface'
-                                      }`}
-                                    >
-                                      {choice}
-                                    </button>
-                                  ))}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setGoingExpandedId((id) => (id === m.id ? null : m.id))
-                                  }
-                                  className="text-xs font-semibold text-primary hover:underline tabular-nums"
-                                >
-                                  {goingIds.length} going
-                                </button>
-                              </div>
-
-                              {goingExpandedId === m.id && (
-                                <div className="flex flex-wrap gap-1.5 pt-1">
-                                  {goingMembers.map((mem) => (
-                                    <span
-                                      key={mem.id}
-                                      className="px-2 py-0.5 rounded-full bg-surface-container-low text-[11px] font-medium text-on-surface"
-                                    >
-                                      {mem.name}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
                             </div>
-                          );
-                        })}
-                    </div>
-
-                    {/* Attendance History (Read-only) */}
-                    <div className="space-y-3">
-                      <h2 className="font-headline text-base font-bold text-on-surface">
-                        Attendance History
-                      </h2>
-                      <div className="rounded-xl bg-surface-bright border border-outline-variant divide-y divide-outline-variant">
-                        {groupMeetups.map((m) => {
-                          const att = m.attendance?.[currentStudent?.id] || 'Not marked yet';
-                          const pillClass =
-                            att === 'Present'
-                              ? 'bg-success-container text-on-success-container'
-                              : att === 'Absent'
-                              ? 'bg-error-container text-on-error-container'
-                              : 'bg-surface-container-low text-on-surface-variant';
-                          return (
-                            <div
-                              key={m.id}
-                              className="p-3.5 flex items-center justify-between gap-3"
-                            >
-                              <div>
-                                <p className="text-sm font-semibold text-on-surface">
-                                  {m.title}
-                                </p>
-                                <p className="text-xs text-on-surface-variant font-mono tabular-nums">
-                                  {m.date} · {m.time}
-                                </p>
-                              </div>
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${pillClass}`}
-                              >
-                                {att}
-                              </span>
-                            </div>
-                          );
-                        })}
+                          ))}
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -1549,155 +1453,79 @@ export default function StudentModule() {
 
                   <div className="lg:col-span-7 space-y-4">
                     <h2 className="font-headline text-base font-bold text-on-surface">
-                      Active Talk Requests (Sorted by Votes)
+                      Team Talks (Sorted by Votes)
                     </h2>
-                    {activeTalkRequests.map((t) => {
-                      const voted = t.votes.includes(currentStudent?.id);
-                      const statusStyle =
-                        t.status === 'Scheduled'
-                          ? 'bg-success-container text-on-success-container'
-                          : t.status === 'Lead approved'
-                          ? 'bg-accent-cyan-soft text-primary'
-                          : t.status === 'Rejected'
-                          ? 'bg-error-container text-on-error-container'
-                          : 'bg-warning-container text-on-warning-container';
-                      return (
-                        <div
-                          key={t.id}
-                          className="rounded-xl bg-surface-bright border border-outline-variant p-4 flex gap-3.5"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggleTalkVote(t.id)}
-                            className={`h-14 w-12 rounded-xl border flex flex-col items-center justify-center shrink-0 transition ${
-                              voted
-                                ? 'bg-primary text-on-primary border-primary'
-                                : 'bg-surface border-outline-variant text-on-surface-variant hover:border-primary/50'
-                            }`}
-                          >
-                            <MaterialIcon name="arrow_upward" className="text-[17px]" />
-                            <span className="text-xs font-bold font-mono tabular-nums">
-                              {t.votes.length}
-                            </span>
-                          </button>
-
-                          <div className="flex-1 min-w-0 space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusStyle}`}
-                              >
-                                {t.status}
-                              </span>
-                              {t.scheduledDate && (
-                                <span className="text-xs font-mono text-on-surface-variant tabular-nums">
-                                  {t.scheduledDate} · {t.scheduledTime}
-                                </span>
-                              )}
-                            </div>
-                            <h3 className="font-headline text-sm font-bold text-on-surface">
-                              {t.topic}
-                            </h3>
-                            <p className="text-xs text-on-surface-variant">{t.reason}</p>
-                            <p className="text-[11px] text-outline">
-                              Requested by {t.requesterName} · Speaker: {t.preferredSpeaker}
-                            </p>
-                            {t.leadNote && (
-                              <p className="text-xs bg-surface-container-low rounded-lg px-2.5 py-1.5 text-on-surface">
-                                <span className="font-semibold">Lead note: </span>
-                                {t.leadNote}
-                              </p>
-                            )}
-                            {t.adminDeclineReason && (
-                              <p className="text-xs bg-error-container/60 rounded-lg px-2.5 py-1.5 text-on-error-container">
-                                <span className="font-semibold">Admin feedback: </span>
-                                {t.adminDeclineReason}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-
-                    {/* Completed talks: 1-5 rating without showing public average */}
-                    {completedTalks.length > 0 && (
-                      <div className="pt-2 space-y-2.5">
-                        <h3 className="font-headline text-sm font-bold text-on-surface">
-                          Rate Completed Sessions
-                        </h3>
-                        {completedTalks.map((ct) => {
-                          const myRating = ct.ratings?.[currentStudent?.id];
-                          const draft = ratingDrafts[ct.id] || {
-                            stars: myRating?.stars || 5,
-                            comment: myRating?.comment || '',
-                          };
-                          return (
-                            <div
-                              key={ct.id}
-                              className="rounded-xl bg-surface-bright border border-outline-variant p-4 space-y-2"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="text-sm font-semibold text-on-surface">
-                                  {ct.topic}
-                                </p>
-                                <span className="text-xs font-mono text-outline tabular-nums">
-                                  {ct.scheduledDate}
-                                </span>
-                              </div>
-                              {myRating ? (
-                                <p className="text-xs text-success font-semibold">
-                                  Your rating: {myRating.stars}/5{' '}
-                                  {myRating.comment ? `— "${myRating.comment}"` : ''}
-                                </p>
-                              ) : (
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <div className="flex items-center gap-0.5">
-                                    {[1, 2, 3, 4, 5].map((n) => (
-                                      <button
-                                        key={n}
-                                        type="button"
-                                        onClick={() =>
-                                          setRatingDrafts((prev) => ({
-                                            ...prev,
-                                            [ct.id]: { ...draft, stars: n },
-                                          }))
-                                        }
-                                        className="text-amber-500"
-                                      >
-                                        <MaterialIcon
-                                          name="star"
-                                          filled={n <= draft.stars}
-                                          className="text-[19px]"
-                                        />
-                                      </button>
-                                    ))}
-                                  </div>
-                                  <input
-                                    type="text"
-                                    value={draft.comment}
-                                    onChange={(e) =>
-                                      setRatingDrafts((prev) => ({
-                                        ...prev,
-                                        [ct.id]: { ...draft, comment: e.target.value },
-                                      }))
-                                    }
-                                    placeholder="Optional 1-line feedback..."
-                                    className="flex-1 min-w-[160px] rounded-lg border border-outline-variant bg-surface px-2.5 py-1 text-xs"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      rateCompletedTalk(ct.id, draft.stars, draft.comment)
-                                    }
-                                    className="px-3 py-1 rounded-lg bg-primary text-on-primary text-xs font-semibold"
-                                  >
-                                    Submit
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
+                    {activeTalkRequests.length === 0 ? (
+                      <div className="rounded-xl bg-surface-bright border border-outline-variant p-6 text-center text-xs text-on-surface-variant">
+                        No talk requests in your team yet. Submit the first topic!
                       </div>
+                    ) : (
+                      activeTalkRequests.map((t) => {
+                        const voted = t.votes.includes(currentStudent?.id);
+                        const statusStyle =
+                          t.status === 'Scheduled' || t.status === 'Completed'
+                            ? 'bg-success-container text-on-success-container'
+                            : t.status === 'Lead approved'
+                            ? 'bg-accent-cyan-soft text-primary'
+                            : t.status === 'Rejected'
+                            ? 'bg-error-container text-on-error-container'
+                            : 'bg-warning-container text-on-warning-container';
+                        return (
+                          <div
+                            key={t.id}
+                            className="rounded-xl bg-surface-bright border border-outline-variant p-4 flex gap-3.5"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleTalkVote(t.id)}
+                              className={`h-14 w-12 rounded-xl border flex flex-col items-center justify-center shrink-0 transition ${
+                                voted
+                                  ? 'bg-primary text-on-primary border-primary'
+                                  : 'bg-surface border-outline-variant text-on-surface-variant hover:border-primary/50'
+                              }`}
+                            >
+                              <MaterialIcon name="arrow_upward" className="text-[17px]" />
+                              <span className="text-xs font-bold font-mono tabular-nums">
+                                {t.votes.length}
+                              </span>
+                            </button>
+
+                            <div className="flex-1 min-w-0 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusStyle}`}
+                                >
+                                  {t.status}
+                                </span>
+                                {t.scheduledDate && (
+                                  <span className="text-xs font-mono text-on-surface-variant tabular-nums">
+                                    {t.scheduledDate} · {t.scheduledTime}
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className="font-headline text-sm font-bold text-on-surface">
+                                {t.topic}
+                              </h3>
+                              <p className="text-xs text-on-surface-variant">{t.reason}</p>
+                              <p className="text-[11px] text-outline">
+                                Requested by {t.requesterName} · Speaker: {t.preferredSpeaker}
+                              </p>
+                              {t.leadNote && (
+                                <p className="text-xs bg-surface-container-low rounded-lg px-2.5 py-1.5 text-on-surface">
+                                  <span className="font-semibold">Lead note: </span>
+                                  {t.leadNote}
+                                </p>
+                              )}
+                              {t.adminDeclineReason && (
+                                <p className="text-xs bg-error-container/60 rounded-lg px-2.5 py-1.5 text-on-error-container">
+                                  <span className="font-semibold">Admin feedback: </span>
+                                  {t.adminDeclineReason}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 </div>

@@ -80,15 +80,14 @@ export default function LeadModule() {
     date: '2026-12-16',
     time: '05:00 PM',
     meetingLink: '',
+    linkEnabled: true,
   });
   const [newTalkOpen, setNewTalkOpen] = useState(false);
   const [talkForm, setTalkForm] = useState({
     topic: '',
     preferredSpeaker: '',
     reason: '',
-    proposedDate: '2026-12-19',
   });
-  const [talkReviewDates, setTalkReviewDates] = useState({});
   const [talkReviewNotes, setTalkReviewNotes] = useState({});
 
   const leadTheme = getTeamTheme(leadGroup);
@@ -559,7 +558,7 @@ export default function LeadModule() {
                     </h3>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() => setLeadPage('tasks')}
@@ -585,20 +584,7 @@ export default function LeadModule() {
                         {pendingTalksCount}
                       </span>
                       <span className="text-xs font-semibold text-on-surface-variant">
-                        {pendingTalksCount} Talk Requests
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setLeadPage('wiki')}
-                      className="text-left rounded-xl border border-outline-variant bg-surface p-4 hover:border-primary/40 transition"
-                    >
-                      <span className="font-mono text-2xl font-bold text-on-surface tabular-nums block">
-                        {(data.wikiPosts || []).length}
-                      </span>
-                      <span className="text-xs font-semibold text-on-surface-variant">
-                        Global Wiki Posts
+                        Talk Requests
                       </span>
                     </button>
                   </div>
@@ -1307,6 +1293,7 @@ export default function LeadModule() {
                           date: '2026-12-16',
                           time: '05:00 PM',
                           meetingLink: '',
+                          linkEnabled: true,
                         });
                         setNewMeetupOpen(false);
                       }}
@@ -1365,6 +1352,17 @@ export default function LeadModule() {
                         placeholder="Optional Meeting Link (https://meet.google.com/...)"
                         className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
                       />
+                      <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={meetupForm.linkEnabled}
+                          onChange={(e) =>
+                            setMeetupForm((p) => ({ ...p, linkEnabled: e.target.checked }))
+                          }
+                          className="rounded border-outline-variant"
+                        />
+                        <span>Enable meetup event now (sends notification to all team students)</span>
+                      </label>
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
@@ -1413,7 +1411,6 @@ export default function LeadModule() {
                           topic: '',
                           preferredSpeaker: '',
                           reason: '',
-                          proposedDate: '2026-12-19',
                         });
                         setNewTalkOpen(false);
                       }}
@@ -1422,7 +1419,7 @@ export default function LeadModule() {
                       <h2 className="font-headline text-base font-bold text-on-surface">
                         Add New Talk
                       </h2>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <input
                           type="text"
                           required
@@ -1443,15 +1440,6 @@ export default function LeadModule() {
                             }))
                           }
                           placeholder="Speaker"
-                          className="rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
-                        />
-                        <input
-                          type="date"
-                          required
-                          value={talkForm.proposedDate}
-                          onChange={(e) =>
-                            setTalkForm((p) => ({ ...p, proposedDate: e.target.value }))
-                          }
                           className="rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
                         />
                       </div>
@@ -1485,7 +1473,6 @@ export default function LeadModule() {
 
                   {sortedTalks.map((t) => {
                     const isPending = t.status === 'Pending';
-                    const talkDate = talkReviewDates[t.id] || t.proposedDate || '2026-12-17';
                     const talkNote = talkReviewNotes[t.id] ?? t.leadNote ?? '';
                     return (
                       <div
@@ -1523,24 +1510,7 @@ export default function LeadModule() {
 
                         {isPending && (
                           <div className="pt-2 border-t border-outline-variant grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-                            <div className="md:col-span-3">
-                              <label className="block text-[10px] font-semibold uppercase text-outline mb-0.5">
-                                Talk Date *
-                              </label>
-                              <input
-                                type="date"
-                                required
-                                value={talkDate}
-                                onChange={(e) =>
-                                  setTalkReviewDates((p) => ({
-                                    ...p,
-                                    [t.id]: e.target.value,
-                                  }))
-                                }
-                                className="w-full rounded-lg border border-outline-variant bg-surface px-2.5 py-1.5 text-xs"
-                              />
-                            </div>
-                            <div className="md:col-span-5">
+                            <div className="md:col-span-8">
                               <label className="block text-[10px] font-semibold uppercase text-outline mb-0.5">
                                 Note for Admin
                               </label>
@@ -1561,7 +1531,7 @@ export default function LeadModule() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  reviewTalkRequest(t.id, 'reject', talkDate, talkNote)
+                                  reviewTalkRequest(t.id, 'reject', '', talkNote)
                                 }
                                 className="px-3 py-1.5 rounded-lg border border-error text-error text-xs font-semibold"
                               >
@@ -1570,7 +1540,7 @@ export default function LeadModule() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  reviewTalkRequest(t.id, 'approve', talkDate, talkNote)
+                                  reviewTalkRequest(t.id, 'approve', '', talkNote)
                                 }
                                 className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold"
                               >
@@ -1650,18 +1620,12 @@ export default function LeadModule() {
                         <span className="text-xs font-semibold text-primary">View →</span>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 pt-3 border-t border-outline-variant text-center">
+                      <div className="grid grid-cols-2 gap-2 pt-3 border-t border-outline-variant text-center">
                         <div className="rounded-lg bg-surface p-2">
                           <span className="font-mono text-base font-bold text-on-surface tabular-nums block">
                             {talksCount}
                           </span>
                           <span className="text-[11px] text-outline">Talks</span>
-                        </div>
-                        <div className="rounded-lg bg-surface p-2">
-                          <span className="font-mono text-base font-bold text-on-surface tabular-nums block">
-                            {wikiCount}
-                          </span>
-                          <span className="text-[11px] text-outline">Wiki</span>
                         </div>
                         <div className="rounded-lg bg-surface p-2">
                           <span className="font-mono text-base font-bold text-on-surface tabular-nums block">
@@ -1713,21 +1677,13 @@ export default function LeadModule() {
 
                     return (
                       <>
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-2 gap-3">
                           <div className="rounded-xl bg-surface p-3 border border-outline-variant">
                             <span className="font-mono text-xl font-bold text-on-surface tabular-nums block">
                               {memTalks}
                             </span>
                             <span className="text-xs text-on-surface-variant">
                               Talk Requests
-                            </span>
-                          </div>
-                          <div className="rounded-xl bg-surface p-3 border border-outline-variant">
-                            <span className="font-mono text-xl font-bold text-on-surface tabular-nums block">
-                              {memWikis}
-                            </span>
-                            <span className="text-xs text-on-surface-variant">
-                              Wiki Proposals
                             </span>
                           </div>
                           <div className="rounded-xl bg-surface p-3 border border-outline-variant">

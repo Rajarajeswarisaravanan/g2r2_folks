@@ -401,17 +401,15 @@ export function GroupCalendar({
                           >
                             {m.meetingLink ? 'Update Link' : 'Enable Link'}
                           </button>
-                          {m.meetingLink && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onUpdateMeetup?.(m.id, { linkEnabled: !m.linkEnabled })
-                              }
-                              className="text-xs font-semibold text-on-surface-variant hover:underline"
-                            >
-                              {m.linkEnabled ? 'Disable' : 'Enable'}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateMeetup?.(m.id, { linkEnabled: !m.linkEnabled })
+                            }
+                            className="text-xs font-semibold text-on-surface-variant hover:underline"
+                          >
+                            {m.linkEnabled ? 'Disable Event' : 'Enable Event'}
+                          </button>
                           <button
                             type="button"
                             onClick={() => {

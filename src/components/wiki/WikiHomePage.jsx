@@ -217,16 +217,13 @@ export default function WikiHomePage({
                   <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-amber-50 border border-amber-100 text-xl sm:text-2xl flex items-center justify-center shrink-0">
                     {art.emoji || '📝'}
                   </span>
-                  <div className="flex flex-wrap items-center gap-1.5 justify-end">
-                    {art.archived && (
+                  {art.archived && (
+                    <div className="flex flex-wrap items-center gap-1.5 justify-end">
                       <span className="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[10px] font-semibold">
                         Archived
                       </span>
-                    )}
-                    <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-[10px] font-mono">
-                      v{art.version || 1}
-                    </span>
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="min-w-0">
