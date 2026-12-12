@@ -3,10 +3,8 @@ import {
   ALLOWED_ATTACHMENT_EXTS,
   MAX_ATTACHMENTS_PER_ARTICLE,
   estimateReadingTime,
-  extractHeadings,
   formatFileSize,
   formatRelativeTime,
-  getInitialsFromName,
   renderSafeMarkdownToHtml,
   validateAttachmentFiles,
 } from '../../lib/wikiService';
@@ -15,10 +13,8 @@ import WikiDiffViewer from './WikiDiffViewer';
 
 export default function WikiArticlePage({
   article,
-  versions,
   attachments,
   articleRequests,
-  teams,
   currentActor,
   onNavigate,
   onDirectEdit,
@@ -31,8 +27,7 @@ export default function WikiArticlePage({
   onRemoveAttachment,
   onDownloadAttachment,
 }) {
-  const [activeTab, setActiveTab] = useState('article'); // 'article' | 'history' | 'suggestions'
-  const [mobileTocOpen, setMobileTocOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('article'); // 'article' | 'suggestions'
 
   // Direct Edit state (owner & admin)
   const [directEditOpen, setDirectEditOpen] = useState(false);
@@ -53,9 +48,6 @@ export default function WikiArticlePage({
   const [sugError, setSugError] = useState('');
   const [sugBusy, setSugBusy] = useState(false);
 
-  // History viewer state
-  const [selectedVersionNum, setSelectedVersionNum] = useState(null);
-
   // Suggestions review comments & celebration state
   const [reviewComments, setReviewComments] = useState({});
   const [celebrateMsg, setCelebrateMsg] = useState('');
@@ -68,38 +60,10 @@ export default function WikiArticlePage({
   const isOwner = Boolean(article && currentActor && article.ownerId === currentActor.id);
   const canManage = isOwner || isAdmin;
 
-  const headings = useMemo(
-    () => extractHeadings(article?.content || ''),
-    [article?.content]
-  );
   const renderedHtml = useMemo(
     () => renderSafeMarkdownToHtml(article?.content || ''),
     [article?.content]
   );
-
-  const originTeam = useMemo(
-    () => (teams || []).find((t) => t.id === article?.originGroupId) || null,
-    [teams, article?.originGroupId]
-  );
-
-  const sortedVersions = useMemo(
-    () =>
-      [...(versions || [])].sort((a, b) => (b.version || 0) - (a.version || 0)),
-    [versions]
-  );
-
-  const activeVersion = useMemo(() => {
-    if (sortedVersions.length === 0) return null;
-    if (selectedVersionNum != null) {
-      return sortedVersions.find((v) => v.version === selectedVersionNum) || sortedVersions[0];
-    }
-    return sortedVersions[0];
-  }, [sortedVersions, selectedVersionNum]);
-
-  const previousVersionForActive = useMemo(() => {
-    if (!activeVersion) return null;
-    return sortedVersions.find((v) => v.version === activeVersion.version - 1) || null;
-  }, [sortedVersions, activeVersion]);
 
   const myPendingRequest = useMemo(
     () =>
@@ -359,19 +323,13 @@ export default function WikiArticlePage({
           )}
         </p>
 
-        {/* Tabs: Article | History | Suggestions (Owner only) */}
-        <div className="pt-3 border-t border-stone-100 flex flex-wrap gap-2">
-          {[
-            { id: 'article', label: 'Article', show: true },
-            { id: 'history', label: `History (${sortedVersions.length})`, show: true },
-            {
-              id: 'suggestions',
-              label: `Suggestions (${pendingInboxForArticle.length})`,
-              show: isOwner,
-            },
-          ]
-            .filter((t) => t.show)
-            .map((tab) => (
+        {/* Tabs: Article | Suggestions (Owner only) */}
+        {isOwner && (
+          <div className="pt-3 border-t border-stone-100 flex flex-wrap gap-2">
+            {[
+              { id: 'article', label: 'Article' },
+              { id: 'suggestions', label: `Suggestions (${pendingInboxForArticle.length})` },
+            ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -385,7 +343,8 @@ export default function WikiArticlePage({
                 {tab.label}
               </button>
             ))}
-        </div>
+          </div>
+        )}
       </header>
 
       {celebrateMsg && (
@@ -404,38 +363,6 @@ export default function WikiArticlePage({
       {/* TAB 1: ARTICLE READING LAYOUT */}
       {activeTab === 'article' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Mobile Collapsible TOC */}
-          {headings.length > 0 && (
-            <div className="lg:hidden rounded-2xl bg-white border border-stone-200 p-4 shadow-sm">
-              <button
-                type="button"
-                onClick={() => setMobileTocOpen((o) => !o)}
-                className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wider text-stone-700"
-              >
-                <span>On this page ({headings.length})</span>
-                <MaterialIcon name={mobileTocOpen ? 'expand_less' : 'expand_more'} />
-              </button>
-              {mobileTocOpen && (
-                <ul className="mt-3 space-y-1.5 text-sm border-t border-stone-100 pt-2.5">
-                  {headings.map((h) => (
-                    <li
-                      key={h.id}
-                      style={{ paddingLeft: `${(h.level - 1) * 12}px` }}
-                    >
-                      <a
-                        href={`#${h.id}`}
-                        onClick={() => setMobileTocOpen(false)}
-                        className="text-stone-600 hover:text-violet-700 block py-0.5"
-                      >
-                        {h.text}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
           {/* Main Reading Column (max ~720px, 17-18px, 1.7 line-height) */}
           <div className="lg:col-span-8 min-w-0 rounded-2xl sm:rounded-3xl bg-white border border-stone-200 p-4 sm:p-9 shadow-sm">
             <div
@@ -444,100 +371,8 @@ export default function WikiArticlePage({
             />
           </div>
 
-          {/* Right Rail: Sticky "On this page", "At a glance", and "Attachments" */}
+          {/* Right Rail: Attachments */}
           <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-6">
-            {headings.length > 0 && (
-              <div className="hidden lg:block rounded-2xl bg-white border border-stone-200 p-5 shadow-sm space-y-2.5">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                  On this page
-                </h2>
-                <ul className="space-y-1.5 text-sm">
-                  {headings.map((h) => (
-                    <li
-                      key={h.id}
-                      style={{ paddingLeft: `${(h.level - 1) * 12}px` }}
-                    >
-                      <a
-                        href={`#${h.id}`}
-                        className="text-stone-600 hover:text-violet-700 transition block py-0.5"
-                      >
-                        {h.text}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* At a glance card */}
-            <div className="rounded-2xl bg-white border border-stone-200 p-5 shadow-sm space-y-3 text-xs">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                At a glance
-              </h2>
-              <dl className="space-y-2.5">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-stone-500">Owner</dt>
-                  <dd className="font-semibold text-stone-900 text-right">
-                    {article.ownerName}
-                  </dd>
-                </div>
-                {originTeam && (
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-stone-500">Team of origin</dt>
-                    <dd className="font-semibold text-violet-700 text-right">
-                      {originTeam.name}
-                    </dd>
-                  </div>
-                )}
-                <div className="flex justify-between gap-2">
-                  <dt className="text-stone-500">Version</dt>
-                  <dd className="font-mono font-semibold text-stone-900">
-                    v{article.version}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-stone-500">Last updated</dt>
-                  <dd className="text-stone-700">
-                    {formatRelativeTime(article.updatedAt)}
-                  </dd>
-                </div>
-              </dl>
-
-              {(article.tags || []).length > 0 && (
-                <div className="pt-2 border-t border-stone-100">
-                  <span className="text-stone-500 block mb-1.5">Tags</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {article.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 font-medium text-[11px]"
-                      >
-                        #{tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {(article.contributors || []).length > 0 && (
-                <div className="pt-2 border-t border-stone-100">
-                  <span className="text-stone-500 block mb-1.5">Contributors</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {article.contributors.map((c, idx) => (
-                      <span
-                        key={`${c.id || c.name}-${idx}`}
-                        className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-violet-50 text-violet-800 font-medium text-[11px]"
-                      >
-                        <span className="h-4 w-4 rounded-full bg-violet-600 text-white text-[9px] font-bold flex items-center justify-center">
-                          {getInitialsFromName(c.name)}
-                        </span>
-                        {c.name}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
 
             {/* Attachments card */}
             <div className="rounded-2xl bg-white border border-stone-200 p-5 shadow-sm space-y-3 text-xs">
@@ -616,95 +451,8 @@ export default function WikiArticlePage({
         </div>
       )}
 
-      {/* TAB 2: HISTORY TAB (Immutable versions + diff) */}
-      {activeTab === 'history' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-4 rounded-2xl bg-white border border-stone-200 overflow-hidden shadow-sm">
-            <div className="px-4 py-3 border-b border-stone-200 bg-stone-50">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-stone-600">
-                Version History (Immutable)
-              </h2>
-            </div>
-            <div className="divide-y divide-stone-100 max-h-[520px] overflow-y-auto">
-              {sortedVersions.map((ver) => {
-                const isSelected = activeVersion?.version === ver.version;
-                return (
-                  <button
-                    key={ver.id}
-                    type="button"
-                    onClick={() => setSelectedVersionNum(ver.version)}
-                    className={`w-full text-left px-4 py-3 transition border-l-4 ${
-                      isSelected
-                        ? 'bg-violet-50 border-l-violet-600'
-                        : 'bg-white hover:bg-stone-50 border-l-transparent'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded-md bg-stone-100 font-mono text-xs font-bold text-stone-800">
-                        v{ver.version}
-                      </span>
-                      <span className="text-[11px] text-stone-500">
-                        {formatRelativeTime(ver.createdAt)}
-                      </span>
-                    </div>
-                    <p className="text-xs font-semibold text-stone-800 mt-1.5">
-                      Edited by {ver.editorName}
-                    </p>
-                    <p className="text-xs text-stone-500 mt-0.5 line-clamp-2">
-                      {ver.note || 'Snapshot'}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="lg:col-span-8 space-y-5">
-            {activeVersion && (
-              <>
-                {previousVersionForActive && (
-                  <div className="rounded-2xl bg-white border border-stone-200 p-5 shadow-sm space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h3 className="font-headline text-base font-bold text-stone-900">
-                          Diff: v{activeVersion.version} vs v{previousVersionForActive.version}
-                        </h3>
-                        <p className="text-xs text-stone-500">
-                          {activeVersion.editorName} · {activeVersion.note}
-                        </p>
-                      </div>
-                    </div>
-                    <WikiDiffViewer
-                      oldText={previousVersionForActive.content || ''}
-                      newText={activeVersion.content}
-                      oldLabel={`v${previousVersionForActive.version}`}
-                      newLabel={`v${activeVersion.version}`}
-                    />
-                  </div>
-                )}
-
-                <div className="rounded-2xl bg-white border border-stone-200 p-6 shadow-sm space-y-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-stone-500 block">
-                    Read-only snapshot · v{activeVersion.version}
-                  </span>
-                  <h4 className="font-headline text-xl font-bold text-stone-900">
-                    {activeVersion.title}
-                  </h4>
-                  <div
-                    className="wiki-prose"
-                    dangerouslySetInnerHTML={{
-                      __html: renderSafeMarkdownToHtml(activeVersion.content),
-                    }}
-                  />
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: SUGGESTIONS TAB (Owner & Admin Only) */}
-      {activeTab === 'suggestions' && canManage && (
+      {/* TAB 2: SUGGESTIONS TAB (Owner Only) */}
+      {activeTab === 'suggestions' && isOwner && (
         <div className="space-y-4">
           {pendingInboxForArticle.length === 0 ? (
             <div className="rounded-2xl bg-white border border-stone-200 p-10 text-center space-y-2">
@@ -808,7 +556,6 @@ export default function WikiArticlePage({
         open={directEditOpen}
         onClose={() => setDirectEditOpen(false)}
         title="Edit Article"
-        subtitle={`Creates version ${article.version + 1} in article history`}
         maxWidth="max-w-3xl"
       >
         <form onSubmit={handleDirectEditSubmit} className="space-y-3">
@@ -868,7 +615,7 @@ export default function WikiArticlePage({
           </div>
           <div>
             <label className="block text-xs font-bold text-stone-700 mb-1">
-              Edit Note (saved to History)
+              Edit Note (optional)
             </label>
             <input
               type="text"
