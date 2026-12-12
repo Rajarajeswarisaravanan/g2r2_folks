@@ -298,11 +298,10 @@ export default function LeadModule() {
                 ? { background: leadTheme.gradient, color: leadTheme.onPrimary || '#FFFFFF' }
                 : undefined
             }
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${
-              leadPage === item.id
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition ${leadPage === item.id
                 ? 'shadow-sm'
                 : 'text-on-surface-variant hover:bg-white/70 hover:text-on-surface'
-            }`}
+              }`}
           >
             <MaterialIcon name={item.icon} className="text-[19px]" />
             {item.label}
@@ -476,11 +475,10 @@ export default function LeadModule() {
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <p className="text-xs font-semibold text-on-surface">{n.title}</p>
                                       <span
-                                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
-                                          isWikiGlobal
+                                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${isWikiGlobal
                                             ? 'bg-purple-100 text-purple-800'
                                             : 'bg-slate-100 text-slate-700'
-                                        }`}
+                                          }`}
                                       >
                                         {isWikiGlobal ? 'Global Wiki' : n.teamName || leadGroup?.name || 'Team'}
                                       </span>
@@ -981,11 +979,10 @@ export default function LeadModule() {
                                       : [...p.linkedSkills, sk.name],
                                   }))
                                 }
-                                className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
-                                  checked
+                                className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition ${checked
                                     ? 'bg-primary text-on-primary border-primary'
                                     : 'bg-surface border-outline-variant text-on-surface-variant'
-                                }`}
+                                  }`}
                               >
                                 {sk.name}
                               </button>
@@ -1041,11 +1038,10 @@ export default function LeadModule() {
                           <div className="space-y-2">
                             <div className="flex items-center justify-between gap-2">
                               <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
-                                  task.type === 'Test'
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${task.type === 'Test'
                                     ? 'bg-secondary-container text-on-secondary-container'
                                     : 'bg-accent-cyan-soft text-primary'
-                                }`}
+                                  }`}
                               >
                                 {task.type}
                               </span>
@@ -1268,11 +1264,10 @@ export default function LeadModule() {
                     key={t.id}
                     type="button"
                     onClick={() => setLeadMeetupsTab(t.id)}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                      leadMeetupsTab === t.id
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${leadMeetupsTab === t.id
                         ? 'bg-primary text-on-primary shadow-sm'
                         : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
+                      }`}
                   >
                     {t.label}
                   </button>
@@ -1386,7 +1381,7 @@ export default function LeadModule() {
                     talks={groupTalks}
                     isLead
                     onCopyLink={(url) => {
-                      navigator.clipboard?.writeText(url).catch(() => {});
+                      navigator.clipboard?.writeText(url).catch(() => { });
                       showToast('Meeting link copied.');
                     }}
                     onAddMeetupForDate={(dateStr) => {
@@ -1479,27 +1474,34 @@ export default function LeadModule() {
                         key={t.id}
                         className="rounded-2xl bg-surface-bright border border-outline-variant p-5 space-y-3 shadow-subtle"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                                t.status === 'Pending'
-                                  ? 'bg-warning-container text-on-warning-container'
-                                  : t.status === 'Scheduled' || t.status === 'Completed'
-                                  ? 'bg-success-container text-on-success-container'
-                                  : t.status === 'Lead approved'
-                                  ? 'bg-accent-cyan-soft text-primary'
-                                  : 'bg-error-container text-on-error-container'
-                              }`}
-                            >
-                              {t.status}
-                            </span>
-                            <span className="text-xs font-mono text-outline tabular-nums">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-outline">
+                            <span className="font-mono tabular-nums font-semibold text-on-surface-variant">
                               {t.votes.length} votes
                             </span>
+                            <span>·</span>
+                            <span>
+                              Requested by {t.requesterName} · Speaker: {t.preferredSpeaker}
+                            </span>
+                            {(t.status === 'Scheduled' || t.status === 'Completed') &&
+                              t.scheduledDate && (
+                                <span className="font-mono tabular-nums text-on-surface-variant">
+                                  · {t.scheduledDate}
+                                  {t.scheduledTime ? ` (${t.scheduledTime})` : ''}
+                                </span>
+                              )}
                           </div>
-                          <span className="text-xs text-outline">
-                            Requested by {t.requesterName} · Speaker: {t.preferredSpeaker}
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${t.status === 'Pending'
+                                ? 'bg-warning-container text-on-warning-container'
+                                : t.status === 'Scheduled' || t.status === 'Completed'
+                                  ? 'bg-success-container text-on-success-container'
+                                  : t.status === 'Lead approved'
+                                    ? 'bg-accent-cyan-soft text-primary'
+                                    : 'bg-error-container text-on-error-container'
+                              }`}
+                          >
+                            {t.status}
                           </span>
                         </div>
 
@@ -1597,11 +1599,10 @@ export default function LeadModule() {
                       key={mem.id}
                       type="button"
                       onClick={() => setSelectedMemberId(mem.id)}
-                      className={`text-left rounded-2xl bg-surface-bright border p-5 shadow-subtle transition space-y-4 ${
-                        selectedMemberId === mem.id
+                      className={`text-left rounded-2xl bg-surface-bright border p-5 shadow-subtle transition space-y-4 ${selectedMemberId === mem.id
                           ? 'border-primary ring-2 ring-primary/15'
                           : 'border-outline-variant hover:border-primary/40'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
@@ -1913,7 +1914,7 @@ export default function LeadModule() {
       {/* FIRST-LOGIN PASSWORD CHANGE GATE */}
       <ModalWrapper
         open={mustChangePassword}
-        onClose={() => {}}
+        onClose={() => { }}
         title="Set Your New Password"
         subtitle="First login detected. Replace your temporary password to access your Team Lead dashboard."
         maxWidth="max-w-md"
@@ -2022,9 +2023,8 @@ export default function LeadModule() {
                 setSelectedTaskId(null);
               }}
               style={leadPage === item.id ? { color: leadTheme.primary } : undefined}
-              className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${
-                leadPage === item.id ? '' : 'text-on-surface-variant'
-              }`}
+              className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition ${leadPage === item.id ? '' : 'text-on-surface-variant'
+                }`}
             >
               <MaterialIcon
                 name={item.icon}
@@ -2042,11 +2042,10 @@ export default function LeadModule() {
                 ? { color: leadTheme.primary }
                 : undefined
             }
-            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold ${
-              leadPage === 'jobs' || leadPage === 'skills' || leadPage === 'progress'
+            className={`flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold ${leadPage === 'jobs' || leadPage === 'skills' || leadPage === 'progress'
                 ? ''
                 : 'text-on-surface-variant'
-            }`}
+              }`}
           >
             <MaterialIcon name="menu" className="text-[20px]" />
             <span>More</span>

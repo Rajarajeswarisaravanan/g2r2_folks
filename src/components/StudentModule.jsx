@@ -1512,22 +1512,25 @@ export default function StudentModule() {
                             </button>
 
                             <div className="flex-1 min-w-0 space-y-1.5">
-                              <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <h3 className="font-headline text-sm font-bold text-on-surface">
+                                    {t.topic}
+                                  </h3>
+                                  {(t.status === 'Scheduled' || t.status === 'Completed') &&
+                                    t.scheduledDate && (
+                                      <span className="text-xs font-mono text-on-surface-variant tabular-nums block mt-0.5">
+                                        {t.scheduledDate}
+                                        {t.scheduledTime ? ` · ${t.scheduledTime}` : ''}
+                                      </span>
+                                    )}
+                                </div>
                                 <span
-                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusStyle}`}
+                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${statusStyle}`}
                                 >
                                   {t.status}
                                 </span>
-                                {(t.status === 'Scheduled' || t.status === 'Completed') && t.scheduledDate && (
-                                  <span className="text-xs font-mono text-on-surface-variant tabular-nums">
-                                    {t.scheduledDate}
-                                    {t.scheduledTime ? ` · ${t.scheduledTime}` : ''}
-                                  </span>
-                                )}
                               </div>
-                              <h3 className="font-headline text-sm font-bold text-on-surface">
-                                {t.topic}
-                              </h3>
                               <p className="text-xs text-on-surface-variant">{t.reason}</p>
                               <p className="text-[11px] text-outline">
                                 Requested by {t.requesterName} · Speaker: {t.preferredSpeaker}

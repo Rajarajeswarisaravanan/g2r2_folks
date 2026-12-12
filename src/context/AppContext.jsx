@@ -92,6 +92,22 @@ function generateUniqueTeamCode(existingTeams = []) {
   return `TEAM-${Date.now().toString(36).slice(-4).toUpperCase()}`;
 }
 
+export function getLocalTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function normalizeTalkStatus(talk, todayIso = getLocalTodayIso()) {
+  if (!talk || typeof talk !== 'object') return talk;
+  if (talk.status === 'Scheduled' && talk.scheduledDate && talk.scheduledDate < todayIso) {
+    return { ...talk, status: 'Completed' };
+  }
+  return talk;
+}
+
 function buildDefaultState() {
   const seedGarden = buildInitialWikiGardenFromLegacy(
     INITIAL_WIKI_POSTS,
@@ -138,6 +154,8 @@ function normalizeState(rawState) {
     next.wikiEditRequests = migrated.editRequests;
     next.wikiAttachments = migrated.attachments;
   }
+  const todayIso = getLocalTodayIso();
+  next.talks = (next.talks || []).map((t) => normalizeTalkStatus(t, todayIso));
   next.wikis =
     rawState.wikis && typeof rawState.wikis === 'object' && !Array.isArray(rawState.wikis)
       ? rawState.wikis
@@ -206,11 +224,13 @@ function rowsToState(rows) {
   }
 
   const rebuilt = { wikis: wikisMap, adminConfig };
+  const todayIso = getLocalTodayIso();
   for (const { key } of ARRAY_COLLECTIONS) {
     rebuilt[key] = Array.from(maps[key].values()).sort(
       (a, b) => getIdTimestamp(b.id) - getIdTimestamp(a.id)
     );
   }
+  rebuilt.talks = (rebuilt.talks || []).map((t) => normalizeTalkStatus(t, todayIso));
   return rebuilt;
 }
 
@@ -770,6 +790,22 @@ export function AppProvider({ children }) {
       // ignore
     }
   }, [activeGroupId]);
+
+  // Automatically mark past-date Scheduled TalkUps as Completed
+  useEffect(() => {
+    const todayIso = getLocalTodayIso();
+    const hasExpiredScheduled = (data.talks || []).some(
+      (t) => t.status === 'Scheduled' && t.scheduledDate && t.scheduledDate < todayIso
+    );
+    if (!hasExpiredScheduled) return;
+    applyLocalChange(
+      (prev) => ({
+        ...prev,
+        talks: (prev.talks || []).map((t) => normalizeTalkStatus(t, todayIso)),
+      }),
+      { immediate: true }
+    );
+  }, [data.talks]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -2300,13 +2336,17 @@ export function AppProvider({ children }) {
   };
 
   const acceptTalkUp = (talkId, scheduleInput = {}) => {
+    const todayIso = getLocalTodayIso();
+    const currentTarget = latestDataRef.current.talks.find((t) => t.id === talkId);
+    const chosenDate = scheduleInput?.date || currentTarget?.scheduledDate || '';
+    if (!chosenDate || chosenDate < todayIso) {
+      showToast('Past dates cannot be scheduled. Choose today or a future date.', 'error');
+      return false;
+    }
     applyLocalChange(
       (prev) => {
         const target = prev.talks.find((t) => t.id === talkId);
-        const schedDate =
-          scheduleInput?.date ||
-          target?.scheduledDate ||
-          new Date().toISOString().slice(0, 10);
+        const schedDate = scheduleInput?.date || target?.scheduledDate || todayIso;
         const schedTime = scheduleInput?.time || target?.scheduledTime || '06:00 PM';
         const schedLink =
           scheduleInput?.meetingLink ||
@@ -2344,6 +2384,7 @@ export function AppProvider({ children }) {
       { immediate: true }
     );
     showToast('TalkUp scheduled and team notified.');
+    return true;
   };
 
   const declineTalkUp = (talkId, reason) => {

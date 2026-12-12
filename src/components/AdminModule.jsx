@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { useApp } from '../context/AppContext';
+import { getLocalTodayIso, useApp } from '../context/AppContext';
 import { getTeamTheme } from '../data/teamThemes';
 import GlobalWikiSection from './GlobalWikiSection';
 import { MaterialIcon, ModalWrapper } from './SharedUI';
@@ -35,7 +35,6 @@ export default function AdminModule() {
     updateAdminProfile,
     acceptTalkUp,
     declineTalkUp,
-    completeTalkUp,
     signOut,
     clearAllData,
     showToast,
@@ -98,18 +97,20 @@ export default function AdminModule() {
 
   // Hub state
   const [hubSearch, setHubSearch] = useState('');
-  const [hubTalkFilter, setHubTalkFilter] = useState('All'); // 'All' | 'Pending' | 'Scheduled' | 'Completed'
+  const [hubTalkFilter, setHubTalkFilter] = useState('All'); // 'All' | 'Pending' | 'Scheduled' | 'Completed' | 'Rejected'
   const [calYear, setCalYear] = useState(2026);
   const [calMonth, setCalMonth] = useState(11);
   const [selectedCalDate, setSelectedCalDate] = useState(null);
   const [declineTarget, setDeclineTarget] = useState(null);
   const [declineReason, setDeclineReason] = useState('');
   const [scheduleTarget, setScheduleTarget] = useState(null);
+  const [scheduleError, setScheduleError] = useState('');
   const [scheduleForm, setScheduleForm] = useState({
-    date: '2026-12-20',
+    date: '',
     time: '06:00 PM',
     meetingLink: '',
   });
+  const todayIso = getLocalTodayIso();
 
   const activeTeams = useMemo(
     () => data.teams.filter((t) => !t.archived),
@@ -124,7 +125,7 @@ export default function AdminModule() {
   const hubTalkUps = useMemo(
     () =>
       data.talks.filter((t) =>
-        ['Pending', 'Lead approved', 'Scheduled', 'Completed'].includes(t.status)
+        ['Pending', 'Lead approved', 'Scheduled', 'Completed', 'Rejected'].includes(t.status)
       ),
     [data.talks]
   );
@@ -160,6 +161,7 @@ export default function AdminModule() {
       }
       if (hubTalkFilter === 'Scheduled' && t.status !== 'Scheduled') return false;
       if (hubTalkFilter === 'Completed' && t.status !== 'Completed') return false;
+      if (hubTalkFilter === 'Rejected' && t.status !== 'Rejected') return false;
       if (!q) return true;
       return (
         t.topic.toLowerCase().includes(q) ||
@@ -373,14 +375,16 @@ export default function AdminModule() {
             <MaterialIcon name="hub" className="text-[19px]" />
             Hub
           </span>
-          <span
-            className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${adminPage === 'hub'
-              ? 'bg-white/20 text-white'
-              : 'bg-admin-secondary text-white'
-              }`}
-          >
-            {pendingTalkUps.length}
-          </span>
+          {pendingTalkUps.length > 0 && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${adminPage === 'hub'
+                ? 'bg-white/20 text-white'
+                : 'bg-admin-secondary text-white'
+                }`}
+            >
+              {pendingTalkUps.length}
+            </span>
+          )}
         </button>
 
         <button
@@ -1294,16 +1298,19 @@ export default function AdminModule() {
                         id: 'Completed',
                         label: `Completed (${hubTalkUps.filter((t) => t.status === 'Completed').length})`,
                       },
+                      {
+                        id: 'Rejected',
+                        label: `Rejected (${hubTalkUps.filter((t) => t.status === 'Rejected').length})`,
+                      },
                     ].map((f) => (
                       <button
                         key={f.id}
                         type="button"
                         onClick={() => setHubTalkFilter(f.id)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-                          hubTalkFilter === f.id
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${hubTalkFilter === f.id
                             ? 'bg-admin-primary text-white shadow-sm'
                             : 'bg-white border border-admin-outline-variant text-admin-ink-variant hover:text-admin-ink'
-                        }`}
+                          }`}
                       >
                         {f.label}
                       </button>
@@ -1320,9 +1327,20 @@ export default function AdminModule() {
                         (tm) => tm.id === t.groupId || tm.name === t.teamName
                       );
                       const theme = getTeamTheme(teamObj);
-                      const isPending = t.status === 'Pending' || t.status === 'Lead approved';
                       const statusLabel =
-                        t.status === 'Lead approved' ? 'Pending Approval' : t.status;
+                        t.status === 'Lead approved'
+                          ? 'Pending Approval'
+                          : t.status === 'Pending'
+                            ? 'Awaiting Lead'
+                            : t.status;
+                      const statusBadgeClass =
+                        t.status === 'Completed'
+                          ? 'bg-success-container text-on-success-container'
+                          : t.status === 'Scheduled'
+                            ? 'bg-white text-admin-ink border border-admin-outline-variant'
+                            : t.status === 'Rejected'
+                              ? 'bg-error-container text-on-error-container'
+                              : 'bg-warning-container text-on-warning-container';
                       return (
                         <div
                           key={t.id}
@@ -1330,10 +1348,10 @@ export default function AdminModule() {
                             background: theme.cardBg,
                             borderColor: theme.cardBorder,
                           }}
-                          className="rounded-2xl border p-5 shadow-admin-card flex flex-wrap items-start justify-between gap-4"
+                          className="rounded-2xl border p-5 shadow-admin-card space-y-3"
                         >
-                          <div className="space-y-1.5 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px]">
-                            <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
                               <span
                                 className="text-sm font-bold"
                                 style={{ color: theme.dark }}
@@ -1346,39 +1364,41 @@ export default function AdminModule() {
                               >
                                 {t.teamName}
                               </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                                  t.status === 'Completed'
-                                    ? 'bg-success-container text-on-success-container'
-                                    : t.status === 'Scheduled'
-                                    ? 'bg-white text-admin-ink'
-                                    : 'bg-warning-container text-on-warning-container'
-                                }`}
-                              >
-                                {statusLabel}
-                              </span>
                             </div>
-                            <h3
-                              className="font-admin-headline text-base font-bold"
-                              style={{ color: theme.dark }}
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${statusBadgeClass}`}
                             >
-                              {t.topic}
-                            </h3>
-                            <p className="text-xs text-slate-700">{t.reason}</p>
-                            <p className="text-[11px] font-admin-mono text-slate-600 tabular-nums">
-                              Requested by {t.requesterName} · Speaker: {t.preferredSpeaker}
-                              {(t.status === 'Scheduled' || t.status === 'Completed') &&
-                              t.scheduledDate
-                                ? ` · Date: ${t.scheduledDate}${
-                                    t.scheduledTime ? ` (${t.scheduledTime})` : ''
-                                  }`
-                                : ''}
-                            </p>
+                              {statusLabel}
+                            </span>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-end justify-between gap-3">
+                            <div className="space-y-1 flex-1 min-w-0">
+                              <h3
+                                className="font-admin-headline text-base font-bold"
+                                style={{ color: theme.dark }}
+                              >
+                                {t.topic}
+                              </h3>
+                              <p className="text-xs text-slate-700">{t.reason}</p>
+                              <p className="text-[11px] font-admin-mono text-slate-600 tabular-nums">
+                                Requested by {t.requesterName} · Speaker: {t.preferredSpeaker}
+                                {(t.status === 'Scheduled' || t.status === 'Completed') &&
+                                  t.scheduledDate
+                                  ? ` · Date: ${t.scheduledDate}${t.scheduledTime ? ` (${t.scheduledTime})` : ''
+                                  }`
+                                  : ''}
+                              </p>
+                              {t.status === 'Rejected' && (t.adminDeclineReason || t.leadNote) && (
+                                <p className="text-xs bg-white/80 rounded-lg px-2.5 py-1.5 text-on-error-container">
+                                  <span className="font-semibold">Reason: </span>
+                                  {t.adminDeclineReason || t.leadNote}
+                                </p>
+                              )}
+                            </div>
+
                             {t.status === 'Lead approved' && (
-                              <>
+                              <div className="flex items-center gap-2 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1393,8 +1413,12 @@ export default function AdminModule() {
                                   type="button"
                                   onClick={() => {
                                     setScheduleTarget(t);
+                                    setScheduleError('');
                                     setScheduleForm({
-                                      date: t.scheduledDate || t.proposedDate || '2026-12-20',
+                                      date:
+                                        t.scheduledDate && t.scheduledDate >= todayIso
+                                          ? t.scheduledDate
+                                          : '',
                                       time: t.scheduledTime || '06:00 PM',
                                       meetingLink: t.meetingLink || '',
                                     });
@@ -1404,22 +1428,7 @@ export default function AdminModule() {
                                 >
                                   Schedule TalkUp
                                 </button>
-                              </>
-                            )}
-                            {t.status === 'Pending' && (
-                              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/85 text-slate-600">
-                                Awaiting Lead Approval
-                              </span>
-                            )}
-                            {t.status === 'Scheduled' && (
-                              <button
-                                type="button"
-                                onClick={() => completeTalkUp(t.id)}
-                                style={{ backgroundColor: theme.primary, color: theme.onPrimary || '#FFFFFF' }}
-                                className="px-4 py-2 rounded-lg text-xs font-semibold hover:opacity-90 transition"
-                              >
-                                Mark Completed
-                              </button>
+                              </div>
                             )}
                           </div>
                         </div>
@@ -2710,7 +2719,10 @@ export default function AdminModule() {
       {/* SCHEDULE TALKUP MODAL (ADMIN ONLY SETS DATE) */}
       <ModalWrapper
         open={Boolean(scheduleTarget)}
-        onClose={() => setScheduleTarget(null)}
+        onClose={() => {
+          setScheduleTarget(null);
+          setScheduleError('');
+        }}
         title="Schedule TalkUp"
         subtitle={scheduleTarget ? `${scheduleTarget.teamName} · ${scheduleTarget.topic}` : ''}
         maxWidth="max-w-md"
@@ -2719,8 +2731,15 @@ export default function AdminModule() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!scheduleTarget || !scheduleForm.date) return;
-            acceptTalkUp(scheduleTarget.id, scheduleForm);
-            setScheduleTarget(null);
+            if (scheduleForm.date < todayIso) {
+              setScheduleError('Past dates are not allowed. Please select today or a future date.');
+              return;
+            }
+            const ok = acceptTalkUp(scheduleTarget.id, scheduleForm);
+            if (ok !== false) {
+              setScheduleError('');
+              setScheduleTarget(null);
+            }
           }}
           className="space-y-3"
         >
@@ -2730,10 +2749,12 @@ export default function AdminModule() {
               <input
                 type="date"
                 required
+                min={todayIso}
                 value={scheduleForm.date}
-                onChange={(e) =>
-                  setScheduleForm((p) => ({ ...p, date: e.target.value }))
-                }
+                onChange={(e) => {
+                  setScheduleForm((p) => ({ ...p, date: e.target.value }));
+                  if (scheduleError) setScheduleError('');
+                }}
                 className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
               />
             </div>
@@ -2763,6 +2784,9 @@ export default function AdminModule() {
               className="w-full rounded-lg border border-admin-outline-variant bg-white px-3 py-2 text-sm"
             />
           </div>
+          {scheduleError && (
+            <p className="text-xs font-semibold text-error">{scheduleError}</p>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
