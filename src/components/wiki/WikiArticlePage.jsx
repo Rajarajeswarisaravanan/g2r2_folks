@@ -359,7 +359,7 @@ export default function WikiArticlePage({
           )}
         </p>
 
-        {/* Tabs: Article | History | Suggestions (Owner & Admin only) */}
+        {/* Tabs: Article | History | Suggestions (Owner only) */}
         <div className="pt-3 border-t border-stone-100 flex flex-wrap gap-2">
           {[
             { id: 'article', label: 'Article', show: true },
@@ -367,7 +367,7 @@ export default function WikiArticlePage({
             {
               id: 'suggestions',
               label: `Suggestions (${pendingInboxForArticle.length})`,
-              show: canManage,
+              show: isOwner,
             },
           ]
             .filter((t) => t.show)

@@ -91,17 +91,6 @@ export default function LeadModule() {
   const [talkReviewNotes, setTalkReviewNotes] = useState({});
 
   const leadTheme = getTeamTheme(leadGroup);
-  const visibleNotifications = useMemo(
-    () =>
-      (data.notifications || []).filter(
-        (n) =>
-          n.scope === 'global' ||
-          (!n.scope && !n.groupId) ||
-          (n.groupId && n.groupId === leadGroupId)
-      ),
-    [data.notifications, leadGroupId]
-  );
-  const unreadNotifCount = visibleNotifications.filter((n) => !n.read).length;
   const leadActor = {
     id: profile?.user_id || leadGroup?.leadId || 'lead',
     name: profile?.full_name || leadGroup?.leadName || 'Team Lead',
@@ -109,6 +98,28 @@ export default function LeadModule() {
     role: 'Team Lead',
     groups: leadGroup ? [leadGroup] : [],
   };
+  const myNotifIds = useMemo(
+    () => new Set([profile?.user_id, leadGroup?.leadId, leadActor.id].filter(Boolean)),
+    [profile?.user_id, leadGroup?.leadId, leadActor.id]
+  );
+  const visibleNotifications = useMemo(
+    () =>
+      (data.notifications || []).filter((n) => {
+        if (n.scope === 'user') {
+          return (
+            (n.recipientId && myNotifIds.has(n.recipientId)) ||
+            (!n.recipientId && n.recipientName === leadActor.name)
+          );
+        }
+        return (
+          n.scope === 'global' ||
+          (!n.scope && !n.groupId) ||
+          (n.groupId && n.groupId === leadGroupId)
+        );
+      }),
+    [data.notifications, leadGroupId, myNotifIds, leadActor.name]
+  );
+  const unreadNotifCount = visibleNotifications.filter((n) => !n.read).length;
 
   // Team Progress state
   const [selectedMemberId, setSelectedMemberId] = useState(null);

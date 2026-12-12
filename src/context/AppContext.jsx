@@ -2707,8 +2707,10 @@ export function AppProvider({ children }) {
     };
     const notif = {
       id: makeId('notif'),
-      scope: 'global',
+      scope: 'user',
       groupId: null,
+      recipientId: target.authorId,
+      recipientName: target.authorName,
       icon: 'edit_notifications',
       title: 'Wiki Edit Requested',
       body: `${req.requesterName} requested an edit to "${target.title}" (sent to ${target.authorName}).`,
@@ -3139,6 +3141,27 @@ export function AppProvider({ children }) {
           status: 'pending',
         });
         if (error) throw error;
+        if (art?.ownerId) {
+          const notif = {
+            id: makeId('notif'),
+            scope: 'user',
+            groupId: null,
+            recipientId: art.ownerId,
+            recipientName: art.ownerName,
+            icon: 'edit_notifications',
+            title: 'Wiki Suggestion Waiting',
+            body: `${requesterName} suggested an edit to "${art.title}".`,
+            time: 'Just now',
+            read: false,
+          };
+          await applyLocalChange(
+            (prev) => ({
+              ...prev,
+              notifications: [notif, ...(prev.notifications || [])],
+            }),
+            { immediate: true }
+          );
+        }
         await refreshSupabaseWiki();
         showToast(`Sent to ${art?.ownerName || 'owner'}. You'll see the answer in My suggestions.`);
         return { ok: true };
@@ -3182,8 +3205,10 @@ export function AppProvider({ children }) {
     };
     const notif = {
       id: makeId('notif'),
-      scope: 'global',
+      scope: 'user',
       groupId: null,
+      recipientId: target.ownerId,
+      recipientName: target.ownerName,
       icon: 'edit_notifications',
       title: 'Wiki Suggestion Waiting',
       body: `${requesterName} suggested an edit to "${target.title}".`,

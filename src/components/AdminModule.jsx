@@ -282,17 +282,6 @@ export default function AdminModule() {
     }
   };
 
-  const downloadSampleExcel = () => {
-    const sample = [
-      { dno: '24UCS201', name: 'Meera Krishnan', password: 'pass123' },
-      { dno: '24UCS202', name: 'Vikram Menon', password: 'pass456' },
-    ];
-    const ws = XLSX.utils.json_to_sheet(sample);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Students');
-    XLSX.writeFile(wb, 'g2r2_students_template.xlsx');
-  };
-
   const adminActor = {
     id: profile?.user_id || data.adminConfig?.id || 'admin-default',
     name: profile?.full_name || data.adminConfig?.name || 'Program Admin',
@@ -2586,14 +2575,6 @@ export default function AdminModule() {
                   <code className="font-admin-mono">name</code>,{' '}
                   <code className="font-admin-mono">password</code>
                 </p>
-                <button
-                  type="button"
-                  onClick={downloadSampleExcel}
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-admin-primary hover:underline"
-                >
-                  <MaterialIcon name="download" className="text-[14px]" />
-                  Download sample template
-                </button>
               </div>
               <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-purple-pink-gradient text-white text-xs font-semibold hover:opacity-95 shrink-0">
                 <MaterialIcon name="upload_file" className="text-[16px]" />

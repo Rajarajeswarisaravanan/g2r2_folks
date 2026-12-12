@@ -24,15 +24,15 @@ export default function WikiSuggestionsPage({
     return map;
   }, [articles]);
 
-  // Inbox: pending suggestions on articles owned by current user (or all for Admin)
+  // Inbox: pending suggestions on articles owned by current user
   const inboxRequests = useMemo(() => {
     return (editRequests || []).filter((req) => {
       if (req.status !== 'pending') return false;
       const art = articlesById.get(req.articleId);
       if (!art) return false;
-      return isAdmin || art.ownerId === currentActor?.id;
+      return art.ownerId === currentActor?.id;
     });
-  }, [editRequests, articlesById, isAdmin, currentActor]);
+  }, [editRequests, articlesById, currentActor]);
 
   // My suggestions: all suggestions sent by current user
   const myRequests = useMemo(() => {
@@ -40,7 +40,7 @@ export default function WikiSuggestionsPage({
   }, [editRequests, currentActor]);
 
   const [activeTab, setActiveTab] = useState(
-    inboxRequests.length > 0 || isAdmin ? 'inbox' : 'mine'
+    inboxRequests.length > 0 ? 'inbox' : 'mine'
   );
 
   const handleAccept = async (req) => {

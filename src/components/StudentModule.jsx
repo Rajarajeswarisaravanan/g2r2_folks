@@ -61,6 +61,7 @@ function GroupSwitcherChip({ groups, activeGroup, onSelectGroup, onAllGroups }) 
 export default function StudentModule() {
   const {
     data,
+    profile,
     currentStudent,
     studentGroups,
     pendingStudentGroups,
@@ -132,15 +133,27 @@ export default function StudentModule() {
     [currentStudent]
   );
 
+  const myNotifIds = useMemo(
+    () => new Set([currentStudent?.id, profile?.user_id].filter(Boolean)),
+    [currentStudent?.id, profile?.user_id]
+  );
+
   const visibleNotifications = useMemo(
     () =>
-      (data.notifications || []).filter(
-        (n) =>
+      (data.notifications || []).filter((n) => {
+        if (n.scope === 'user') {
+          return (
+            (n.recipientId && myNotifIds.has(n.recipientId)) ||
+            (!n.recipientId && n.recipientName === currentStudent?.name)
+          );
+        }
+        return (
           n.scope === 'global' ||
           (!n.scope && !n.groupId) ||
           (n.groupId && studentGroupIdSet.has(n.groupId))
-      ),
-    [data.notifications, studentGroupIdSet]
+        );
+      }),
+    [data.notifications, studentGroupIdSet, myNotifIds, currentStudent?.name]
   );
 
   const unreadCount = visibleNotifications.filter((n) => !n.read).length;

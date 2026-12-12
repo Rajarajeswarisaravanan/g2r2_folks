@@ -42,9 +42,9 @@ export default function GlobalWikiSection({ currentActor }) {
         if (r.status !== 'pending') return false;
         const art = articlesById.get(r.articleId);
         if (!art) return false;
-        return isAdmin || art.ownerId === currentActor?.id;
+        return art.ownerId === currentActor?.id;
       }).length,
-    [editRequests, articlesById, isAdmin, currentActor]
+    [editRequests, articlesById, currentActor]
   );
 
   const myPendingCount = useMemo(
