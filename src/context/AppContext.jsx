@@ -310,6 +310,37 @@ function computeChangedRows(prevData, nextData) {
   return rows;
 }
 
+function buildAllAppStateRows(stateData) {
+  const next = normalizeState(stateData);
+  const nowIso = new Date().toISOString();
+  const rows = [];
+  for (const { key, prefix } of ARRAY_COLLECTIONS) {
+    for (const item of next[key] || []) {
+      if (!item?.id) continue;
+      rows.push({
+        id: `${prefix}:${item.id}`,
+        data: { kind: prefix, item },
+        updated_at: nowIso,
+      });
+    }
+  }
+  for (const groupId of Object.keys(next.wikis || {})) {
+    rows.push({
+      id: `wiki:${groupId}`,
+      data: { kind: 'wiki', groupId, item: next.wikis[groupId] },
+      updated_at: nowIso,
+    });
+  }
+  if (next.adminConfig) {
+    rows.push({
+      id: 'adminConfig:default',
+      data: { kind: 'adminConfig', item: next.adminConfig },
+      updated_at: nowIso,
+    });
+  }
+  return rows;
+}
+
 function applyRowToState(prevState, row, eventType = 'UPSERT') {
   if (!row || !row.id) return prevState;
   if (row.id === 'adminConfig:default' && row.data?.item) {
@@ -472,6 +503,7 @@ export function AppProvider({ children }) {
   const flushTimerRef = useRef(null);
   const hydratePromiseRef = useRef(null);
   const inFlightIdsRef = useRef(new Set());
+  const rlsAlertShownRef = useRef(false);
 
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -523,9 +555,22 @@ export function AppProvider({ children }) {
         }
       });
       setSupabaseSyncStatus('error');
+      if (
+        !rlsAlertShownRef.current &&
+        (error.code === '42501' || /row-level security/i.test(error.message || ''))
+      ) {
+        rlsAlertShownRef.current = true;
+        setToast({
+          id: Date.now(),
+          type: 'info',
+          message:
+            'Database sync blocked by Supabase RLS. Run supabase/migrations/003_app_state_public_sync.sql in Supabase SQL Editor.',
+        });
+      }
       return { ok: false, error: error.message };
     }
 
+    rlsAlertShownRef.current = false;
     if (pendingRowsRef.current.size > 0) {
       return flushPendingRows();
     }
@@ -583,7 +628,18 @@ export function AppProvider({ children }) {
           return latestDataRef.current;
         }
 
-        let merged = rowsToState(rows || []);
+        let merged;
+        if (!rows || rows.length === 0) {
+          merged = normalizeState(latestDataRef.current);
+          const seedRows = buildAllAppStateRows(merged);
+          seedRows.forEach((row) => {
+            if (!pendingRowsRef.current.has(row.id)) {
+              pendingRowsRef.current.set(row.id, row);
+            }
+          });
+        } else {
+          merged = rowsToState(rows);
+        }
 
         // Overlay any un-flushed local mutations so early offline/pre-load edits aren't lost
         for (const [, pendingRow] of pendingRowsRef.current.entries()) {

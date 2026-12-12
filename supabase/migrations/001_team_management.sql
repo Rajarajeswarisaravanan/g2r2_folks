@@ -586,37 +586,38 @@ create policy "Group members: admin or self withdraw"
     or (user_id = auth.uid() and status = 'pending')
   );
 
--- APP_STATE POLICIES (tighten existing public writes to authenticated users)
+-- APP_STATE POLICIES (keep anon + authenticated cohort workspace sync working)
 do $$
 begin
   if exists (
     select 1 from information_schema.tables
     where table_schema = 'public' and table_name = 'app_state'
   ) then
-    drop policy if exists "Allow public insert of app_state" on public.app_state;
     drop policy if exists "Allow authenticated insert of app_state" on public.app_state;
-    create policy "Allow authenticated insert of app_state"
+    drop policy if exists "Allow authenticated update of app_state" on public.app_state;
+    drop policy if exists "Allow admin delete of app_state" on public.app_state;
+
+    drop policy if exists "Allow public insert of app_state" on public.app_state;
+    create policy "Allow public insert of app_state"
       on public.app_state
       for insert
-      to authenticated
-      with check (auth.uid() is not null);
+      to anon, authenticated
+      with check (true);
 
     drop policy if exists "Allow public update of app_state" on public.app_state;
-    drop policy if exists "Allow authenticated update of app_state" on public.app_state;
-    create policy "Allow authenticated update of app_state"
+    create policy "Allow public update of app_state"
       on public.app_state
       for update
-      to authenticated
-      using (auth.uid() is not null)
-      with check (auth.uid() is not null);
+      to anon, authenticated
+      using (true)
+      with check (true);
 
     drop policy if exists "Allow public delete of app_state" on public.app_state;
-    drop policy if exists "Allow admin delete of app_state" on public.app_state;
-    create policy "Allow admin delete of app_state"
+    create policy "Allow public delete of app_state"
       on public.app_state
       for delete
-      to authenticated
-      using (public.is_admin());
+      to anon, authenticated
+      using (true);
   end if;
 end $$;
 
